@@ -5635,12 +5635,29 @@ a.btn {
 
 .rv-head {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+}
+
+/* The header's top line: what this is on the left, the way back to the history on the right. The
+   link stays apart from the game's facts: a result and an opening are facts about the game, a
+   link is not. */
+.rv-head-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.rv-history-link {
+  font-size: 12.5px;
+  color: var(--bone-2);
 }
 
 .rv-head-top {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 14px;
 }
 
@@ -5650,7 +5667,7 @@ a.btn {
   font-size: 24px;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  margin: 6px 0 4px;
+  margin: 0 0 4px;
 }
 
 .rv-sub {
@@ -5659,55 +5676,55 @@ a.btn {
   color: var(--bone-2);
 }
 
-/* The way back to the history sits under the game's facts, not among them: a result and an
-   opening are facts about the game, a link is not. */
-.rv-history-link {
-  margin: 6px 0 0;
-  font-size: 13px;
-}
-
-.rv-acc {
-  display: flex;
-  gap: 6px;
+/* Both sides' accuracy and performance: a small table in the corner. The player rows by the board
+   carry the accuracy too, so this stays a summary, not a headline. */
+.rv-scores {
   flex: none;
-}
-
-.rv-acc-card {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 8px 10px;
-  min-width: 78px;
+  border-collapse: separate;
+  border-spacing: 0;
+  padding: 4px 6px;
   border-radius: 12px;
   background: var(--night-2);
   border: 1px solid var(--line-2);
+  font-size: 12.5px;
 }
 
-.rv-acc-card b {
-  font-size: 22px;
-  line-height: 1.1;
+.rv-scores th,
+.rv-scores td {
+  padding: 2px 6px;
+  text-align: right;
+  white-space: nowrap;
 }
 
-.rv-acc-w b {
+.rv-scores thead th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.rv-scores tbody th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--bone-2);
+}
+
+.rv-scores .side-dot {
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+
+.rv-scores tbody td {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--bone);
 }
 
-/* The performance rating under the accuracy: the same card, a line apart. */
-.rv-perf {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
-  width: 100%;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line-2);
-}
-
-.rv-acc-card .rv-perf b {
-  font-size: 16px;
-}
-
-.rv-acc-b b {
+.rv-scores tbody td + td {
+  font-size: 14px;
+  font-weight: 600;
   color: var(--bone-2);
 }
 
@@ -5734,6 +5751,14 @@ a.btn {
   background: linear-gradient(90deg, rgb(var(--sky)), rgb(var(--violet)));
 }
 
+/* The depth choice and, once the review is done, the share button: one row. */
+.rv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
 .rv-depth {
   display: flex;
   flex-wrap: wrap;
@@ -5741,34 +5766,32 @@ a.btn {
   gap: 6px;
 }
 
+/* The share button sits at the row's end; what follows a made link (or an error) takes lines of
+   its own under it. */
 .rv-share {
+  display: contents;
+}
+
+.rv-share > .btn {
+  margin-left: auto;
+  gap: 6px;
+}
+
+.rv-share-badge {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
 }
 
 .rv-share a {
   color: inherit;
 }
 
+.rv-share-note,
+.rv-share-error {
+  flex-basis: 100%;
+}
+
 .rv-share-error {
   color: rgb(var(--red));
-}
-
-/* A review worth showing (a Brilliant or Great move, or a high accuracy): the share line says so. */
-.rv-share-boast {
-  padding: 10px 12px;
-  border: 1px solid var(--line-2);
-  border-radius: 12px;
-  background: var(--slab-2);
-}
-
-.rv-share-lead {
-  flex-basis: 100%;
-  margin: 0;
-  font-weight: 600;
-  color: var(--bone);
 }
 
 .rv-share-to {
@@ -6372,8 +6395,8 @@ a.btn {
     flex-direction: column;
   }
 
-  .rv-acc-card {
-    flex: 1;
+  .rv-scores {
+    width: 100%;
   }
 
   .rv-nav .step-btn {

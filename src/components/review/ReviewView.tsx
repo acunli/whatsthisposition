@@ -91,6 +91,51 @@ function PlayerRow({ game, color, accuracy, active }: { game: ParsedGame; color:
   );
 }
 
+const ACCURACY_NOTE = "Average accuracy per move, on Chess.com's scale (fitted on real Chess.com reviews; usually within about 3–4 points)";
+const PERFORMANCE_NOTE = "Performance rating: this game's accuracy against what players of this rating usually manage, in rating points. An estimate from one game.";
+
+/** Both sides' accuracy and performance rating as a small table in the header's corner. */
+function Scores({ accuracy, performance }: { accuracy: Record<Color, number | null> | null; performance: Record<Color, number | null> | null }) {
+  const sides: Color[] = ["w", "b"];
+  const withPerf = sides.some((c) => performance?.[c] != null);
+  return (
+    <table className="rv-scores">
+      <caption className="sr-only">Accuracy{withPerf ? " and performance rating" : ""}</caption>
+      <thead>
+        <tr>
+          <td />
+          <th scope="col" title={ACCURACY_NOTE}>
+            Accuracy
+          </th>
+          {withPerf && (
+            <th scope="col" title={PERFORMANCE_NOTE}>
+              Performance
+            </th>
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {sides.map((c) => (
+          <tr key={c}>
+            <th scope="row">
+              <span className={`side-dot side-${c}`} aria-hidden />
+              {sideName(c)}
+            </th>
+            <td className="mono" title={ACCURACY_NOTE}>
+              {accuracy?.[c] != null ? accuracy[c]!.toFixed(1) : "–"}
+            </td>
+            {withPerf && (
+              <td className="mono" title={PERFORMANCE_NOTE}>
+                {performance?.[c] ?? "–"}
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function ReviewView({ game, orientation, onOrientation, onDeep, active, depth, finished, onDone, onReviewed }: Props) {
   const [depthIdx, setDepthIdx] = useState(() => depthIndex(depth));
   const [run, setRun] = useState(0);
@@ -557,9 +602,14 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
 
       <aside className="desk rv-desk" aria-label="Game review">
         <header className="rv-head">
+          <div className="rv-head-bar">
+            <span className="eyebrow">Game review{game.headers.Date && !game.headers.Date.startsWith("?") ? ` · ${game.headers.Date.replace(/\.\?\?/g, "")}` : ""}</span>
+            <Link className="rv-history-link" href="/history">
+              Your game history
+            </Link>
+          </div>
           <div className="rv-head-top">
             <div>
-              <div className="eyebrow">Game review{game.headers.Date && !game.headers.Date.startsWith("?") ? ` · ${game.headers.Date.replace(/\.\?\?/g, "")}` : ""}</div>
               <h2 className="rv-title">
                 {game.white} <span className="muted">vs</span> {game.black}
               </h2>
@@ -568,30 +618,8 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
                 {opening && <> · {opening}</>}
               </p>
             </div>
-            <div className="rv-acc" aria-label="Accuracy and performance rating">
-              {(["w", "b"] as Color[]).map((c) => {
-                const perf = r.performance?.[c] ?? null;
-                return (
-                  <div key={c} className={`rv-acc-card rv-acc-${c}`}>
-                    <span className="eyebrow">{sideName(c)}</span>
-                    <b className="mono" title="Average accuracy per move, on Chess.com's scale (fitted on real Chess.com reviews; usually within about 3–4 points)">
-                      {r.accuracy?.[c] != null ? r.accuracy[c]!.toFixed(1) : "–"}
-                    </b>
-                    <span className="small muted">accuracy</span>
-                    {perf != null && (
-                      <span className="rv-perf" title="Performance rating: this game's accuracy against what players of this rating usually manage, in rating points. An estimate from one game.">
-                        <b className="mono">{perf}</b>
-                        <span className="small muted">performance</span>
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <Scores accuracy={r.accuracy} performance={r.performance} />
           </div>
-          <p className="rv-history-link">
-            <Link href="/history">Your game history</Link>
-          </p>
           {running && (
             <div className="rv-progress" aria-live="polite">
               <div className={`rv-progress-bar ${verifying ? "rv-progress-verify" : ""}`}>
@@ -614,25 +642,43 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
               </button>
             </div>
           )}
-          <div className="rv-depth">
-            <span className="small muted">Depth</span>
-            {REVIEW_DEPTHS.map((d, i) => (
-              <button
-                key={d.label}
-                className={`chip chip-sm ${i === depthIdx ? "chip-on" : ""}`}
-                onClick={() => {
-                  if (i !== depthIdx) countUse("act", "depth");
-                  setDepthIdx(i);
-                }}
-                title={d.note}
-                aria-pressed={i === depthIdx}
-              >
-                {d.label} · {d.depth}
-              </button>
-            ))}
+          <div className="rv-tools">
+            <div className="rv-depth" role="group" aria-label="Search depth">
+              <span className="small muted">Depth</span>
+              {REVIEW_DEPTHS.map((d, i) => (
+                <button
+                  key={d.label}
+                  className={`chip chip-sm ${i === depthIdx ? "chip-on" : ""}`}
+                  onClick={() => {
+                    if (i !== depthIdx) countUse("act", "depth");
+                    setDepthIdx(i);
+                  }}
+                  title={d.note}
+                  aria-pressed={i === depthIdx}
+                >
+                  {d.label} · {d.depth}
+                </button>
+              ))}
+            </div>
+            {r.status === "done" && <ShareReview game={game} moves={moves} positions={r.positions} accuracy={r.accuracy} as={orientation} depth={depthNow} opening={opening} />}
           </div>
-          {r.status === "done" && <ShareReview game={game} moves={moves} positions={r.positions} accuracy={r.accuracy} as={orientation} depth={depthNow} opening={opening} />}
         </header>
+
+        {/* The engine's lines come straight after the game's header: they follow every step through the game. */}
+        <EngineLines
+          fen={boardFen}
+          lines={shownLines}
+          depth={linesDepth}
+          searching={!!live && !live.done}
+          onPlay={(pv, upto) => {
+            const v = buildVariation(boardFen, pv, 16);
+            if (!v.moves.length) return;
+            setLine({ title: "Engine line", variation: v, ply: Math.min(upto, v.moves.length), eval: shownLines.find((l) => l.pv === pv)?.eval ?? { kind: "cp", cp: 0 }, anchor: anchorFor(boardFen) });
+            setHover(null);
+            setAnimKey((k) => k + 1);
+          }}
+          onHover={setHover}
+        />
 
         <section className="rv-table" aria-label="Move labels per player">
           <div className="rv-table-head">
@@ -661,21 +707,6 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
             );
           })}
         </section>
-
-        <EngineLines
-          fen={boardFen}
-          lines={shownLines}
-          depth={linesDepth}
-          searching={!!live && !live.done}
-          onPlay={(pv, upto) => {
-            const v = buildVariation(boardFen, pv, 16);
-            if (!v.moves.length) return;
-            setLine({ title: "Engine line", variation: v, ply: Math.min(upto, v.moves.length), eval: shownLines.find((l) => l.pv === pv)?.eval ?? { kind: "cp", cp: 0 }, anchor: anchorFor(boardFen) });
-            setHover(null);
-            setAnimKey((k) => k + 1);
-          }}
-          onHover={setHover}
-        />
 
         {/* No card at the start position: there's no move to explain yet. */}
         {(ply > 0 || side) && (

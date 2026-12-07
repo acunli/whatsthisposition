@@ -7,6 +7,7 @@ import { gamePgn, type ParsedGame } from "@/lib/review/pgn";
 import { packReview } from "@/lib/review/share";
 import { headline, sides, summarize, type ShareSummary } from "@/lib/review/shareCard";
 import { countUse, type UsageSource } from "@/lib/usage";
+import { ClassIcon } from "./ClassIcon";
 
 type State = { kind: "idle" } | { kind: "making" } | { kind: "copied"; url: string } | { kind: "shared"; url: string } | { kind: "error"; message: string };
 
@@ -30,9 +31,11 @@ function boast(s: ShareSummary): string | null {
  * "Share review": stores this finished review (/api/share) and copies its link, or opens the
  * phone's share sheet. The link opens the same review, without running the engine again, and
  * previews as a card with the key moment and both accuracies. This is the only time a game
- * leaves the browser, so the button says that it makes a public link. With a Brilliant or Great
- * move (or a high accuracy) on the reviewed side, it says so; once the link is made, it can be
- * posted to Reddit, X, WhatsApp or Facebook in one click.
+ * leaves the browser: the button's tooltip says it makes a public link, and once it's made a
+ * line says anyone with it can see the game. A button and nothing else until then, so it sits
+ * beside the depth choice in the review's header. With a Brilliant or Great move (or a high
+ * accuracy) on the reviewed side, the button stands out and carries the move's badge; once the link is
+ * made, it can be posted to Reddit, X, WhatsApp or Facebook in one click.
  */
 export function ShareReview({ game, moves, positions, accuracy, as, depth, opening }: { game: ParsedGame; moves: ClassifiedMove[]; positions: (PositionAnalysis | null)[]; accuracy: Record<Color, number | null> | null; as: Color; depth: number; opening?: string }) {
   // The link belongs to one review seen from one side: a re-run, another depth or a flip makes a new one.
@@ -73,17 +76,28 @@ export function ShareReview({ game, moves, positions, accuracy, as, depth, openi
   };
 
   const made = state.kind === "copied" || state.kind === "shared" ? state.url : null;
-  const label = summary.moment ? `Share the ${summary.moment.cls === "brilliant" ? "Brilliant" : "Great"} move` : "Share review";
+  // A Brilliant or Great move shows as its badge on the button, which keeps it short enough to sit beside the depth choice.
+  const moment = summary.moment ? (summary.moment.cls === "brilliant" ? "Brilliant" : "Great") : null;
 
   return (
-    <div className={lead ? "rv-share rv-share-boast" : "rv-share"}>
-      {lead && !made && <p className="rv-share-lead">{lead}</p>}
-      <button className={lead ? "btn btn-sm btn-primary" : "btn btn-sm"} onClick={share} disabled={state.kind === "making"} title="Makes a public link to this game and its review">
-        {state.kind === "making" ? "Making the link…" : state.kind === "copied" ? "Link copied" : label}
+    <div className="rv-share">
+      <button
+        className={lead ? "btn btn-sm btn-primary" : "btn btn-sm"}
+        onClick={share}
+        disabled={state.kind === "making"}
+        title={`${lead ? `${lead} ` : ""}Makes a public link to this game and its review.`}
+        aria-label={state.kind === "idle" && moment ? `Share review (${moment} move)` : undefined}
+      >
+        {summary.moment && state.kind === "idle" && (
+          <span className="rv-share-badge" aria-hidden>
+            <ClassIcon cls={summary.moment.cls} size={16} />
+          </span>
+        )}
+        {state.kind === "making" ? "Making the link…" : state.kind === "copied" ? "Link copied" : "Share review"}
       </button>
       {made ? (
         <>
-          <span className="small muted">
+          <span className="small muted rv-share-note">
             Anyone with <a href={made}>the link</a> can see this game and its review.
           </span>
           <span className="rv-share-to">
@@ -108,9 +122,7 @@ export function ShareReview({ game, moves, positions, accuracy, as, depth, openi
         <span className="small rv-share-error" role="alert">
           {state.message}
         </span>
-      ) : (
-        <span className="small muted">A public link that opens this review, with a preview card.</span>
-      )}
+      ) : null}
     </div>
   );
 }
