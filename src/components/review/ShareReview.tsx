@@ -7,7 +7,6 @@ import { gamePgn, type ParsedGame } from "@/lib/review/pgn";
 import { packReview } from "@/lib/review/share";
 import { headline, sides, summarize, type ShareSummary } from "@/lib/review/shareCard";
 import { countUse, type UsageSource } from "@/lib/usage";
-import { ClassIcon } from "./ClassIcon";
 
 type State = { kind: "idle" } | { kind: "making" } | { kind: "copied"; url: string } | { kind: "shared"; url: string } | { kind: "error"; message: string };
 
@@ -34,8 +33,8 @@ function boast(s: ShareSummary): string | null {
  * leaves the browser: the button's tooltip says it makes a public link, and once it's made a
  * line says anyone with it can see the game. A button and nothing else until then, so it sits
  * beside the depth choice in the review's header. With a Brilliant or Great move (or a high
- * accuracy) on the reviewed side, the button stands out and carries the move's badge; once the link is
- * made, it can be posted to Reddit, X, WhatsApp or Facebook in one click.
+ * accuracy) on the reviewed side, the tooltip says so; once the link is made, it can be posted to
+ * Reddit, X, WhatsApp or Facebook in one click.
  */
 export function ShareReview({ game, moves, positions, accuracy, as, depth, opening }: { game: ParsedGame; moves: ClassifiedMove[]; positions: (PositionAnalysis | null)[]; accuracy: Record<Color, number | null> | null; as: Color; depth: number; opening?: string }) {
   // The link belongs to one review seen from one side: a re-run, another depth or a flip makes a new one.
@@ -76,23 +75,9 @@ export function ShareReview({ game, moves, positions, accuracy, as, depth, openi
   };
 
   const made = state.kind === "copied" || state.kind === "shared" ? state.url : null;
-  // A Brilliant or Great move shows as its badge on the button, which keeps it short enough to sit beside the depth choice.
-  const moment = summary.moment ? (summary.moment.cls === "brilliant" ? "Brilliant" : "Great") : null;
-
   return (
     <div className="rv-share">
-      <button
-        className={lead ? "btn btn-sm btn-primary" : "btn btn-sm"}
-        onClick={share}
-        disabled={state.kind === "making"}
-        title={`${lead ? `${lead} ` : ""}Makes a public link to this game and its review.`}
-        aria-label={state.kind === "idle" && moment ? `Share review (${moment} move)` : undefined}
-      >
-        {summary.moment && state.kind === "idle" && (
-          <span className="rv-share-badge" aria-hidden>
-            <ClassIcon cls={summary.moment.cls} size={16} />
-          </span>
-        )}
+      <button className="btn btn-sm" onClick={share} disabled={state.kind === "making"} title={`${lead ? `${lead} ` : ""}Makes a public link to this game and its review.`}>
         {state.kind === "making" ? "Making the link…" : state.kind === "copied" ? "Link copied" : "Share review"}
       </button>
       {made ? (

@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "@/components/Link";
 import { EngineLines } from "../EngineLines";
 import { SmoothHeight } from "../SmoothHeight";
 import { PlayBoard } from "../PlayBoard";
 import { useLiveLines } from "../useLiveLines";
-import { EvalBar, EvalChip, sideName } from "../analysis/bits";
+import { EvalBar, EvalChip } from "../analysis/bits";
 import { VariationBar } from "../analysis/VariationBar";
 import { placementFromFen } from "@/lib/chess/fen";
 import { other, type Color, type Square } from "@/lib/chess/types";
@@ -94,45 +93,36 @@ function PlayerRow({ game, color, accuracy, active }: { game: ParsedGame; color:
 const ACCURACY_NOTE = "Average accuracy per move, on Chess.com's scale (fitted on real Chess.com reviews; usually within about 3–4 points)";
 const PERFORMANCE_NOTE = "Performance rating: this game's accuracy against what players of this rating usually manage, in rating points. An estimate from one game.";
 
-/** Both sides' accuracy and performance rating as a small table in the header's corner. */
-function Scores({ accuracy, performance }: { accuracy: Record<Color, number | null> | null; performance: Record<Color, number | null> | null }) {
-  const sides: Color[] = ["w", "b"];
-  const withPerf = sides.some((c) => performance?.[c] != null);
+/**
+ * Accuracy and performance rating as the scorecard's first rows, in the same White / Black
+ * columns as the label counts under them: White's accuracy on a light tile, Black's on a dark one.
+ */
+function ScoreRows({ accuracy, performance }: { accuracy: Record<Color, number | null> | null; performance: Record<Color, number | null> | null }) {
+  const acc = (c: Color) => (accuracy?.[c] != null ? accuracy[c]!.toFixed(1) : "–");
+  const withPerf = performance?.w != null || performance?.b != null;
   return (
-    <table className="rv-scores">
-      <caption className="sr-only">Accuracy{withPerf ? " and performance rating" : ""}</caption>
-      <thead>
-        <tr>
-          <td />
-          <th scope="col" title={ACCURACY_NOTE}>
-            Accuracy
-          </th>
-          {withPerf && (
-            <th scope="col" title={PERFORMANCE_NOTE}>
-              Performance
-            </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {sides.map((c) => (
-          <tr key={c}>
-            <th scope="row">
-              <span className={`side-dot side-${c}`} aria-hidden />
-              {sideName(c)}
-            </th>
-            <td className="mono" title={ACCURACY_NOTE}>
-              {accuracy?.[c] != null ? accuracy[c]!.toFixed(1) : "–"}
-            </td>
-            {withPerf && (
-              <td className="mono" title={PERFORMANCE_NOTE}>
-                {performance?.[c] ?? "–"}
-              </td>
-            )}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="rv-scores">
+      <div className="rv-table-row" title={ACCURACY_NOTE}>
+        <span className="rv-acc rv-acc-w mono" aria-label={`White's accuracy ${acc("w")}`}>
+          {acc("w")}
+        </span>
+        <span className="rv-score-label">Accuracy</span>
+        <span className="rv-acc rv-acc-b mono" aria-label={`Black's accuracy ${acc("b")}`}>
+          {acc("b")}
+        </span>
+      </div>
+      {withPerf && (
+        <div className="rv-table-row" title={PERFORMANCE_NOTE}>
+          <span className="rv-perf mono" aria-label={`White's performance rating ${performance?.w ?? "unknown"}`}>
+            {performance?.w ?? "–"}
+          </span>
+          <span className="rv-score-label">Performance</span>
+          <span className="rv-perf mono" aria-label={`Black's performance rating ${performance?.b ?? "unknown"}`}>
+            {performance?.b ?? "–"}
+          </span>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -478,6 +468,7 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
 
   const turnAt = (boardFen.split(" ")[1] as Color) ?? "w";
   const opening = r.review.opening?.name ?? game.opening;
+  const gameDate = game.headers.Date && !game.headers.Date.startsWith("?") ? game.headers.Date.replace(/\.\?\?/g, "") : null;
   // Once the move after the book is classified (or the whole game is), the opening's story is complete.
   const openingStory = moves.length > r.review.bookUntil + 1 || r.status === "done" ? explainOpening(r.review) : null;
   const running = r.status === "running" || r.status === "loading" || r.status === "verifying";
@@ -602,23 +593,18 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
 
       <aside className="desk rv-desk" aria-label="Game review">
         <header className="rv-head">
-          <div className="rv-head-bar">
-            <span className="eyebrow">Game review{game.headers.Date && !game.headers.Date.startsWith("?") ? ` · ${game.headers.Date.replace(/\.\?\?/g, "")}` : ""}</span>
-            <Link className="rv-history-link" href="/history">
-              Your game history
-            </Link>
-          </div>
           <div className="rv-head-top">
-            <div>
+            <div className="rv-head-game">
               <h2 className="rv-title">
                 {game.white} <span className="muted">vs</span> {game.black}
               </h2>
               <p className="rv-sub">
                 <span className="mono">{game.result}</span>
                 {opening && <> · {opening}</>}
+                {gameDate && <> · {gameDate}</>}
               </p>
             </div>
-            <Scores accuracy={r.accuracy} performance={r.performance} />
+            {r.status === "done" && <ShareReview game={game} moves={moves} positions={r.positions} accuracy={r.accuracy} as={orientation} depth={depthNow} opening={opening} />}
           </div>
           {running && (
             <div className="rv-progress" aria-live="polite">
@@ -642,13 +628,15 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
               </button>
             </div>
           )}
-          <div className="rv-tools">
-            <div className="rv-depth" role="group" aria-label="Search depth">
-              <span className="small muted">Depth</span>
+          <div className="rv-depth">
+            <span className="small muted" aria-hidden>
+              Depth
+            </span>
+            <div className="tabs" role="group" aria-label="Review depth">
               {REVIEW_DEPTHS.map((d, i) => (
                 <button
                   key={d.label}
-                  className={`chip chip-sm ${i === depthIdx ? "chip-on" : ""}`}
+                  className={`tab ${i === depthIdx ? "tab-on" : ""}`}
                   onClick={() => {
                     if (i !== depthIdx) countUse("act", "depth");
                     setDepthIdx(i);
@@ -656,11 +644,10 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
                   title={d.note}
                   aria-pressed={i === depthIdx}
                 >
-                  {d.label} · {d.depth}
+                  {d.label} <span className="rv-depth-n mono">{d.depth}</span>
                 </button>
               ))}
             </div>
-            {r.status === "done" && <ShareReview game={game} moves={moves} positions={r.positions} accuracy={r.accuracy} as={orientation} depth={depthNow} opening={opening} />}
           </div>
         </header>
 
@@ -680,7 +667,7 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
           onHover={setHover}
         />
 
-        <section className="rv-table" aria-label="Move labels per player">
+        <section className="rv-table" aria-label="Accuracy and move labels per player">
           <div className="rv-table-head">
             <span className="mono" title={game.white}>
               {game.white}
@@ -689,6 +676,7 @@ export function ReviewView({ game, orientation, onOrientation, onDeep, active, d
               {game.black}
             </span>
           </div>
+          <ScoreRows accuracy={r.accuracy} performance={r.performance} />
           {TABLE.map((c) => {
             const t = counts[c] ?? { w: 0, b: 0 };
             return (

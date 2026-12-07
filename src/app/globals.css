@@ -5638,93 +5638,19 @@ a.btn {
   gap: 10px;
 }
 
-/* The header's top line: what this is on the left, the way back to the history on the right. The
-   link stays apart from the game's facts: a result and an opening are facts about the game, a
-   link is not. */
-.rv-head-bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-
-.rv-history-link {
-  font-size: 12.5px;
-  color: var(--bone-2);
-}
-
-.rv-head-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 14px;
-}
-
 .rv-title {
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 24px;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
 }
 
 .rv-sub {
   margin: 0;
   font-size: 13px;
-  color: var(--bone-2);
-}
-
-/* Both sides' accuracy and performance: a small table in the corner. The player rows by the board
-   carry the accuracy too, so this stays a summary, not a headline. */
-.rv-scores {
-  flex: none;
-  border-collapse: separate;
-  border-spacing: 0;
-  padding: 4px 6px;
-  border-radius: 12px;
-  background: var(--night-2);
-  border: 1px solid var(--line-2);
-  font-size: 12.5px;
-}
-
-.rv-scores th,
-.rv-scores td {
-  padding: 2px 6px;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.rv-scores thead th {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--dim);
-}
-
-.rv-scores tbody th {
-  text-align: left;
-  font-weight: 600;
-  color: var(--bone-2);
-}
-
-.rv-scores .side-dot {
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  vertical-align: -1px;
-}
-
-.rv-scores tbody td {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--bone);
-}
-
-.rv-scores tbody td + td {
-  font-size: 14px;
-  font-weight: 600;
   color: var(--bone-2);
 }
 
@@ -5751,34 +5677,53 @@ a.btn {
   background: linear-gradient(90deg, rgb(var(--sky)), rgb(var(--violet)));
 }
 
-/* The depth choice and, once the review is done, the share button: one row. */
-.rv-tools {
+/* The game's names and facts, with the share button beside them once the review is done. What
+   follows a made link (or an error) takes lines of its own under them. */
+.rv-head-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+  align-items: flex-start;
+  gap: 8px 14px;
+}
+
+.rv-head-game {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .rv-depth {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
 }
 
-/* The share button sits at the row's end; what follows a made link (or an error) takes lines of
-   its own under it. */
+/* The site's segmented control (.tabs), a size down: the depth is a setting, not a headline. */
+.rv-depth .tabs {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.rv-depth .tab {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+
+.rv-depth-n {
+  margin-left: 3px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
 .rv-share {
   display: contents;
 }
 
 .rv-share > .btn {
-  margin-left: auto;
-  gap: 6px;
-}
-
-.rv-share-badge {
-  display: flex;
+  flex: none;
 }
 
 .rv-share a {
@@ -6040,6 +5985,48 @@ a.btn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Accuracy and performance: the scorecard's first rows, above a hairline, in the counts' columns. */
+.rv-scores {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rv-score-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bone-2);
+}
+
+.rv-acc {
+  justify-self: center;
+  min-width: 52px;
+  padding: 3px 0;
+  border-radius: 7px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.rv-acc-w {
+  background: var(--ivory);
+  color: var(--on-bright);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.rv-acc-b {
+  background: var(--on-bright);
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--dim-2);
+}
+
+.rv-perf {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bone-2);
 }
 
 .rv-table-label {
@@ -6391,14 +6378,6 @@ a.btn {
 }
 
 @media (max-width: 560px) {
-  .rv-head-top {
-    flex-direction: column;
-  }
-
-  .rv-scores {
-    width: 100%;
-  }
-
   .rv-nav .step-btn {
     width: 42px;
   }
