@@ -43,7 +43,8 @@
     "ext:build": "node extension/build.mjs",
     "ext:zip": "node extension/build.mjs --zip",
     "ext:firefox": "node extension/build.mjs --firefox --zip",
-    "seo:indexnow": "node scripts/indexnow.mjs"
+    "seo:indexnow": "node scripts/indexnow.mjs",
+    "lab": "node scripts/lab/run.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",

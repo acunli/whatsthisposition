@@ -18,6 +18,8 @@ import { emptyMarks, type Marks } from "../facts/types";
 import { buildVariation, type VariationMove } from "../variation";
 import { boardIdeas, consequences, gainWords, netCaptures, nm, type IdeaContext } from "./ideas";
 import { narrate } from "./line";
+import { RP } from "./params";
+import { rerank } from "./ranker";
 import type { Alternative, Idea, MoveReasoning } from "./types";
 
 export interface LineInput {
@@ -96,17 +98,23 @@ export function gerund(phrase: string): string {
 const CONCRETE = new Set(["mate", "material", "fork", "pin", "skewer", "attack", "king-attack", "promotion", "restrict", "defender"]);
 
 /** What a move would achieve, in one phrase: "winning the bishop", "with mate in 2", or its sharpest board idea. */
-function purpose(fen: string, pv: string[], e: Evaluation, mover: Color): string {
+function purpose(fen: string, pv: string[], e: Evaluation, mover: Color, backing?: number): string {
   if (e.kind === "mate" && e.winner === mover) return `with mate in ${e.moves}`;
-  // Only the threat itself and the replies to it, not whatever happens later in the line.
-  const net = netCaptures(fen, pv, mover, 4, 2);
-  if (net.swing >= 1) return `winning ${gainWords(net)}`;
+  // The threat itself and the replies to it. A short window can stop in mid-exchange and a long one
+  // runs into later play: the smaller of the two is what the threat surely wins.
+  const short4 = netCaptures(fen, pv, mover, 4, 2);
+  const long8 = netCaptures(fen, pv, mover, 8, 2);
+  const net = short4.swing <= long8.swing ? short4 : long8;
+  // A threat whose eval swing (`backing`, cp) is well short of the material only looks like it wins it.
+  const backed = backing === undefined || backing >= RP.threatBackPerPoint * Math.min(net.swing, 9);
+  if (net.swing >= 1 && backed) return `winning ${gainWords(net)}`;
   const v = buildVariation(fen, pv, 8);
   const first = v.moves[0];
   if (!first) return "";
   const ctx: IdeaContext = { after: v.moves.slice(1), evalAfter: mv(e, mover) };
   const top = boardIdeas(first, ctx).find((i) => CONCRETE.has(i.kind));
-  if (top) return gerund(top.phrase);
+  // The idea's own "picking it up with 8.bxc4" names a move of a line that isn't on the board: drop it.
+  if (top) return gerund(top.phrase).replace(/, picking it up with .+$/, "");
   return first.isCheck ? "with a dangerous check" : "";
 }
 
@@ -123,12 +131,12 @@ export async function findThreat(fen: string, search: Searcher, depth: number, r
   const mates = r.eval.kind === "mate" && r.eval.winner === them;
   const net = netCaptures(nf, r.pv, them, 8);
   // A real threat wins material, mates, or is a check the engine rates very highly.
-  if (!(mates || (size >= 150 && net.swing >= 1) || (size >= 300 && rm.isCheck))) return null;
+  if (!(mates || (size >= RP.threatMinSize && net.swing >= 1) || (size >= RP.threatCheckSize && rm.isCheck))) return null;
   return {
     uci: rm.uci,
     san: rm.san,
     label: short(rm),
-    why: purpose(nf, r.pv, r.eval, them),
+    why: purpose(nf, r.pv, r.eval, them, size),
     size,
     mates,
     marks: { ...emptyMarks(), arrows: [{ from: rm.from, to: rm.to, tone: "danger" }] },
@@ -140,7 +148,7 @@ function headlineOf(label: string, ideas: Idea[]): string {
   const good = ideas.filter((i) => i.tone !== "danger");
   if (!good.length) return `${label} is a quiet move: its point shows up in the engine line.`;
   const [a, ...rest] = good;
-  const b = rest.find((x) => x.kind !== a.kind && x.weight >= a.weight * 0.5 && !a.phrase.includes(x.phrase));
+  const b = rest.find((x) => x.kind !== a.kind && x.weight >= a.weight * RP.headlineSecondRatio && !a.phrase.includes(x.phrase));
   return `${label} ${a.phrase}${b ? `${a.phrase.includes(",") ? "," : ""} and ${b.phrase}` : ""}.`;
 }
 
@@ -160,7 +168,7 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
   }
   const evalAfter = line?.eval ?? inp.best?.eval ?? { kind: "cp", cp: 0 };
   const afterMoves: VariationMove[] = line ? buildVariation(first.fenAfter, line.pv.slice(1), 10).moves : [];
-  const nearBest = !inp.best || inp.best.pv[0] === inp.uci || mv(evalAfter, me) >= mv(inp.best.eval, me) - 60;
+  const nearBest = !inp.best || inp.best.pv[0] === inp.uci || mv(evalAfter, me) >= mv(inp.best.eval, me) - RP.nearBest;
   const ideas = boardIdeas(first, { after: afterMoves, evalAfter: mv(evalAfter, me), goodMove: nearBest });
 
   // What does the move threaten? Only new, concrete threats (not "I could take back" after a capture).
@@ -180,7 +188,7 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
           text: `It threatens ${t.label}${t.why ? `, ${t.why}` : ""}, so ${COLOR_NAME[them]} has to spend the next move on it.`,
           tone: "opportunity",
           evidence: "engine",
-          weight: t.mates ? 70 : 28 + Math.min(30, t.size / 25),
+          weight: t.mates ? RP.threatMate : RP.threatBase + Math.min(RP.threatMax, t.size / RP.threatScale),
           marks: { ...emptyMarks(), arrows: t.marks.arrows.map((a) => ({ ...a, tone: "opportunity" as const, dashed: true })) },
           line: t.line,
         });
@@ -194,14 +202,21 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
     const th = inp.threatBefore !== undefined ? inp.threatBefore : await findThreat(inp.fen, search, Math.max(10, depth - 2), inp.best?.eval ?? evalAfter);
     if (th) {
       let parried = true;
+      // The engine answers with the threatened move itself: it is still a threat only if it still wins something.
+      let replayed = false;
       const legalNow = new Chess(first.fenAfter).moves({ verbose: true }).some((x) => x.lan === th.uci);
       if (legalNow && reply?.uci !== th.uci) {
         const test = (await search({ fen: first.fenAfter, depth: Math.max(10, depth - 2), multipv: 1, searchmoves: [th.uci] }))[0];
-        if (test) parried = mv(test.eval, me) >= mv(evalAfter, me) - 60;
-      } else if (reply?.uci === th.uci) parried = false;
+        if (test) parried = mv(test.eval, me) >= mv(evalAfter, me) - RP.parryTolerance;
+      } else if (reply?.uci === th.uci && line) {
+        replayed = true;
+        const mated = evalAfter.kind === "mate" && evalAfter.winner === them;
+        parried = !(mated || netCaptures(first.fenAfter, line.pv.slice(1), them, 8).swing >= 1);
+      }
       const text = `${COLOR_NAME[them]} was threatening ${th.label}${th.why ? `, ${th.why}` : ""}.`;
       opponentThreat = { san: th.san, text, parried, marks: th.marks, line: th.line };
-      if (parried && !first.isCheck) {
+      // When the reply is that very move, "stops …Bxc5" would contradict the line: say nothing either way.
+      if (parried && !first.isCheck && !replayed) {
         // The threatened piece is the one moving (not a pawn making luft against a mate).
         const saves = th.uci.slice(2, 4) === first.from && first.piece !== "p" && !th.mates;
         if (saves) {
@@ -222,7 +237,7 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
           text: saves ? `${text} ${first.captured ? `The ${pieceName.split(" on ")[0]} takes something with it instead.` : `The ${pieceName.split(" on ")[0]} steps away.`}` : `${text} ${first.san} takes care of it.`,
           tone: "info",
           evidence: "engine",
-          weight: th.mates ? 50 : 24 + Math.min(24, th.size / 30),
+          weight: th.mates ? RP.parryMate : RP.parryBase + Math.min(RP.parryMax, th.size / RP.parryScale),
           marks: th.marks,
           line: th.line,
         });
@@ -237,12 +252,17 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
   if (second && second.pv[0] !== inp.uci && line) {
     const gap = mv(evalAfter, me) - mv(second.eval, me);
     const sv = buildVariation(inp.fen, second.pv, 6).moves;
-    if (sv[0] && (isBest ? gap >= 50 : true)) {
+    if (sv[0] && (isBest ? gap >= RP.altGap : true)) {
       const rep = sv[1];
-      const repIdea = rep ? purpose(sv[0].fenAfter, second.pv.slice(1), second.eval, them) : "";
+      let repIdea = rep ? purpose(sv[0].fenAfter, second.pv.slice(1), second.eval, them) : "";
+      // A reply with no point of its own: what it threatens next is usually why the alternative is worse.
+      if (rep && !repIdea && isBest && search && !rep.san.includes("#")) {
+        const t = await findThreat(rep.fenAfter, search, Math.max(10, depth - 2), second.eval).catch(() => null);
+        if (t) repIdea = `threatening ${t.label}${t.why ? `, ${t.why}` : ""}`;
+      }
       const text = isBest
         ? `${moveLabel(sv[0])} is weaker (${formatEval(second.eval)} against ${formatEval(evalAfter)})${rep ? `: ${COLOR_NAME[them]} answers ${moveLabel(rep)}${repIdea ? `, ${repIdea}` : ""}` : ""}.`
-        : gap > -40
+        : gap > RP.aboutAsGood
           ? `${moveLabel(sv[0])} is about as good (${formatEval(second.eval)}): the engine sees almost no difference.`
           : `The engine prefers ${moveLabel(sv[0])} (${formatEval(second.eval)}).`;
 
@@ -269,23 +289,33 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
     const extra = top && !takes.includes(top.phrase) ? gerund(top.phrase) : "";
     const damage = wins ? [] : consequences(inp.fen, line!.pv, me);
     const leaves = damage.length ? `, leaving ${COLOR_NAME[me]} with ${damage.slice(0, 2).join(" and ")}` : "";
-    const what = wins || [recapture2 ? "taking back" : takes, extra].filter(Boolean).join(" and ");
+    let what = wins || [recapture2 ? "taking back" : takes, extra].filter(Boolean).join(" and ");
+    const marks: Marks = { ...emptyMarks(), arrows: [{ from: reply.from, to: reply.to, tone: "danger" }], squares: top?.marks.squares ?? [] };
+    // A reply that wins nothing and has no point of its own: what it threatens is why the move was bad.
+    if (!what && !leaves && search && !nearBest && !reply.san.includes("#")) {
+      const t = await findThreat(reply.fenAfter, search, Math.max(10, depth - 2), evalAfter).catch(() => null);
+      if (t) {
+        what = `threatening ${t.label}${t.why ? `, ${t.why}` : ""}`;
+        marks.arrows.push(...t.marks.arrows.map((a) => ({ ...a, dashed: true })));
+      }
+    }
     refutation = {
       san: reply.san,
       text: `${COLOR_NAME[them]} answers ${moveLabel(reply)}${what ? `, ${what}` : ""}${leaves}.`,
-      marks: { ...emptyMarks(), arrows: [{ from: reply.from, to: reply.to, tone: "danger" }], squares: top?.marks.squares ?? [] },
+      marks,
       line: { fen: first.fenAfter, pv: line!.pv.slice(1), label: moveLabel(reply) },
     };
   }
 
   ideas.sort((a, b) => b.weight - a.weight);
+  const ranked = rerank(ideas, { move: first, evalAfter: mv(evalAfter, me), nearBest });
   const label = moveLabel(first);
   return {
     uci: inp.uci,
     san: first.san,
     label,
-    headline: headlineOf(label, ideas),
-    ideas,
+    headline: headlineOf(label, ranked),
+    ideas: ranked,
     line: line ? narrate(first.fenAfter, line.pv.slice(1), evalAfter, me, 12, inp.fen) : undefined,
     alternatives,
     opponentThreat,

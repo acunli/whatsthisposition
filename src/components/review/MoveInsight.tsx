@@ -1,9 +1,8 @@
 "use client";
 
 import type { Evaluation } from "@/lib/engine/score";
-import type { InsightPoint } from "@/lib/facts/explain";
 import type { Marks, PeekLine } from "@/lib/facts/types";
-import type { Idea, MoveReasoning } from "@/lib/reason/types";
+import { engineNote, intentText, listIdeas, mistakeIntent, wrongPoints, type CardPoint } from "@/lib/review/card";
 import { isBad, type ClassifiedMove } from "@/lib/review/classify";
 import type { MoveStory } from "@/lib/review/explain";
 import { EvidenceTag } from "../analysis/bits";
@@ -19,7 +18,7 @@ interface Props {
   onPlay: (title: string, fen: string, pv: string[], e: Evaluation) => void;
 }
 
-type Point = Pick<InsightPoint, "text" | "tone" | "evidence" | "marks" | "line" | "lines">;
+type Point = CardPoint;
 
 const hasMarks = (m: Marks) => m.arrows.length > 0 || m.squares.length > 0 || (m.bands?.length ?? 0) > 0;
 
@@ -39,9 +38,6 @@ export function Points({ items, onHover }: { items: Point[]; onHover: (m: Marks 
   );
 }
 
-const fromIdea = (i: Idea): Point => ({ text: i.text, tone: i.tone, evidence: i.evidence, marks: i.marks, line: i.line });
-const engineNote = (text: string, marks: Marks, tone: Point["tone"] = "info", line?: PeekLine): Point => ({ text, tone, evidence: "engine", marks, line });
-
 /** Opening theory: what strong players do here (book moves) or play instead (the move that left the book). */
 function Opening({ story, onHover }: { story: MoveStory; onHover: (m: Marks | null) => void }) {
   if (!story.opening?.length) return null;
@@ -59,21 +55,6 @@ const LineNote = ({ line }: { line: { text: string; line?: PeekLine } }) => (
     <PeekText text={line.text} line={line.line} />
   </p>
 );
-
-/** Ideas worth listing: strongest first, no near-duplicates, downsides only when they matter. */
-function listIdeas(r: MoveReasoning, max: number) {
-  const seen = new Set<string>();
-  return r.ideas
-    .filter((i) => i.tone !== "danger" || i.weight >= 6)
-    .filter((i) => {
-      const k = i.kind + i.phrase.split(" ").slice(0, 2).join(" ");
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    })
-    .slice(0, max)
-    .map(fromIdea);
-}
 
 export function MoveInsight({ cm, story, entry, onHover, onPlay }: Props) {
   const r = entry?.status === "done" ? entry.data : null;
@@ -132,14 +113,8 @@ export function MoveInsight({ cm, story, entry, onHover, onPlay }: Props) {
   }
 
   // A mistake: what goes wrong first, then what it was going for, then the better move and why.
-  const wrong: Point[] = [];
-  if (p.refutation) wrong.push(engineNote(p.refutation.text, p.refutation.marks, "danger", p.refutation.line));
-  if (p.opponentThreat && !p.opponentThreat.parried)
-    wrong.push(
-      engineNote(`It doesn't deal with the threat: ${p.opponentThreat.text.charAt(0).toLowerCase()}${p.opponentThreat.text.slice(1)}`, p.opponentThreat.marks, "danger", p.opponentThreat.line),
-    );
-  wrong.push(...p.ideas.filter((i) => i.tone === "danger" && i.weight >= 5).slice(0, 2).map(fromIdea));
-  const intent = p.ideas.find((i) => i.tone !== "danger" && i.weight >= 10 && i.kind !== "prepare");
+  const wrong = wrongPoints(p);
+  const intent = mistakeIntent(p);
   const b = r.better;
   return (
     <>
@@ -147,7 +122,7 @@ export function MoveInsight({ cm, story, entry, onHover, onPlay }: Props) {
       <p className="rv-section">What goes wrong</p>
       <Points items={wrong} onHover={onHover} />
       {p.line && <LineNote line={p.line} />}
-      {intent && <p className="rv-intent">The idea was that it {intent.phrase}, but the reply above comes first.</p>}
+      {intent && <p className="rv-intent">{intentText(intent)}</p>}
       {b && (
         <>
           <p className="rv-section">
