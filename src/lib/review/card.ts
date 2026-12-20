@@ -38,7 +38,7 @@ export function wrongPoints(p: MoveReasoning): CardPoint[] {
   if (p.refutation) wrong.push(engineNote(p.refutation.text, p.refutation.marks, "danger", p.refutation.line));
   if (p.opponentThreat && !p.opponentThreat.parried)
     wrong.push(
-      engineNote(`It doesn't deal with the threat: ${p.opponentThreat.text}`, p.opponentThreat.marks, "danger", p.opponentThreat.line),
+      engineNote(`It doesn't stop a threat. ${p.opponentThreat.text}`, p.opponentThreat.marks, "danger", p.opponentThreat.line),
     );
   wrong.push(...p.ideas.filter((i) => i.tone === "danger" && i.weight >= RP.wrongDangerMin).slice(0, 2).map(fromIdea));
   return wrong;
@@ -46,7 +46,7 @@ export function wrongPoints(p: MoveReasoning): CardPoint[] {
 
 /** What a mistake was going for, if it had a real point. */
 export const mistakeIntent = (p: MoveReasoning): Idea | undefined => p.ideas.find((i) => i.tone !== "danger" && i.weight >= RP.intentMin && i.kind !== "prepare");
-export const intentText = (i: Idea) => `The idea was that it ${i.phrase}, but the reply above comes first.`;
+export const intentText = (i: Idea) => `The idea: it ${i.phrase}. But the answer above comes first and spoils it.`;
 
 /** Where a sentence on the card comes from, so the lab can check it against the right facts. */
 export type CardSource =
@@ -111,7 +111,7 @@ export function cardLines(cm: ClassifiedMove, story: MoveStory, r: CardReasoning
   if (p.opponentThreat && !p.opponentThreat.parried)
     out.push({
       section: "What goes wrong",
-      text: `It doesn't deal with the threat: ${p.opponentThreat.text}`,
+      text: `It doesn't stop a threat. ${p.opponentThreat.text}`,
       source: { kind: "threat" },
       line: p.opponentThreat.line,
     });

@@ -7,6 +7,7 @@ import { COLOR_NAME, PIECE_NAME, other, type Color, type Square } from "../chess
 import { formatEval, type Evaluation } from "../engine/score";
 import { explainWhyNot, staticMovePoints, type InsightPoint } from "../facts/explain";
 import { emptyMarks, type Marks, type PeekLine } from "../facts/types";
+import { toMove } from "../reason/words";
 import { buildVariation, type VariationMove } from "../variation";
 import { CLASS_INFO, expectedScore, type ClassifiedMove, type TheoryInfo } from "./classify";
 import type { GameReview } from "./review";
@@ -56,8 +57,9 @@ function scores(o: { white: number; draw: number; black: number }, me: Color) {
 }
 
 /**
- * What strong players play in a position: "10.e3 (55%), 10.Qc2 (18%) or 10.Nd2 (14%)",
- * each move hoverable to show the line they usually follow after it.
+ * What strong players play in a position, the commonest in words and the rest in brackets: "to move
+ * the pawn to e3 (10.e3, 55%). Other choices were rarer (10.Qc2 18%, 10.Nd2 14%)". Each move is
+ * hoverable to show the line they usually follow after it.
  */
 export function theoryChoices(fen: string, t: TheoryInfo, skip?: string, max = 3): { text: string; lines: PeekLine[] } {
   const opts = t.options.filter((o) => o.uci !== skip).slice(0, max);
@@ -65,10 +67,13 @@ export function theoryChoices(fen: string, t: TheoryInfo, skip?: string, max = 3
   const parts = opts.map((o) => {
     const label = lineText(fen, [o.uci], 1);
     lines.push({ fen, pv: [o.uci, ...o.line], label });
-    return `${label} (${share(o.count, t.games)})`;
+    return { label, share: share(o.count, t.games), move: buildVariation(fen, [o.uci], 1).moves[0] };
   });
-  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]}` : (parts[0] ?? "");
-  return { text, lines };
+  const [top, ...rest] = parts;
+  if (!top) return { text: "", lines };
+  const first = top.move ? `${toMove(top.move, `${top.label}, ${top.share}`)}` : `${top.label} (${top.share})`;
+  const more = rest.length ? `. Other choices were rarer (${rest.map((p) => `${p.label} ${p.share}`).join(", ")})` : "";
+  return { text: `${first}${more}`, lines };
 }
 
 /** The opening story of a book move: how often strong players choose it, what follows, what else is played. */
@@ -93,7 +98,7 @@ function bookPoints(c: ClassifiedMove): InsightPoint[] {
     out.push(point(`The main line goes on ${next.text}.`, "info", "rules", {}, next.line));
   }
   const others = theoryChoices(m.fenBefore, t, m.uci);
-  if (others.lines.length) out.push({ ...point(`Other choices here: ${others.text}.`, "info", "rules"), lines: others.lines });
+  if (others.lines.length) out.push({ ...point(`The commonest other choice here is ${others.text}.`, "info", "rules"), lines: others.lines });
   return out;
 }
 
@@ -131,7 +136,7 @@ export function explainOpening(r: GameReview): OpeningStory | null {
       const choices = theoryChoices(left.move.fenBefore, t, left.move.uci, 4);
       const rare = t.played ? `, a rare choice here (${share(t.played.count, t.games)})` : "";
       points.push({
-        ...point(`${who} left the book with ${numbered(left.move)}${rare}. In ${games(t.games)} from this position, ${SOURCES.toLowerCase()} played ${choices.text}.`, "info", "rules"),
+        ...point(`${who} left known opening theory with ${numbered(left.move)}${rare}. In ${games(t.games)} from this position, ${SOURCES.toLowerCase()} most often chose ${choices.text}.`, "info", "rules"),
         lines: choices.lines,
       });
       const top = t.options[0];
@@ -150,7 +155,7 @@ export function explainOpening(r: GameReview): OpeningStory | null {
       // No statistics for this position: the data ran out, the move didn't leave anything.
       points.push(point(`Theory runs out after ${numbered(last.move)}: too few games between strong players reached this position to go further.`, "info", "rules"));
     } else {
-      points.push(point(`${who} left the book with ${numbered(left.move)}.`, "info", "rules"));
+      points.push(point(`${who} left known opening theory with ${numbered(left.move)}.`, "info", "rules"));
     }
   }
   return { name: r.opening?.name ?? null, eco: r.opening?.eco ?? null, points, leftPly: left ? left.move.ply : null };
@@ -163,7 +168,7 @@ function leftBookPoint(c: ClassifiedMove): InsightPoint | null {
   const choices = theoryChoices(c.move.fenBefore, t, c.move.uci);
   if (!choices.lines.length) return null;
   const rare = t.played ? ` ${numbered(c.move)} is rare here (${share(t.played.count, t.games)}).` : "";
-  return { ...point(`This leaves opening theory.${rare} In ${games(t.games)}, ${SOURCES.toLowerCase()} played ${choices.text}.`, "info", "rules"), lines: choices.lines };
+  return { ...point(`This leaves opening theory.${rare} In ${games(t.games)}, ${SOURCES.toLowerCase()} most often chose ${choices.text}.`, "info", "rules"), lines: choices.lines };
 }
 
 /** "24…cxd4 25.Qxd4+ Qb6 26.Re7+": move numbers as written on a score sheet. */
@@ -311,12 +316,12 @@ function moveStory(c: ClassifiedMove, prev?: ClassifiedMove): MoveStory {
         const bestNo = c.bestSan ? numbered({ ...m, san: c.bestSan }) : "the best move";
         const chance =
           c.missed?.kind === "mate" && c.evalBefore.kind === "mate"
-            ? `misses a forced mate: ${bestNo} mates in ${c.evalBefore.moves}`
+            ? `misses a forced checkmate in ${c.evalBefore.moves} (${bestNo})`
             : c.missed?.kind === "material"
-              ? `misses ${bestNo}, which wins material`
+              ? `misses a way to win material (${bestNo})`
               : c.missedPly && prev
-                ? `misses the chance ${numbered(prev.move)} gave: ${bestNo} would have punished it`
-                : `lets the win slip: ${bestNo} kept ${COLOR_NAME[me]} winning`;
+                ? `misses a chance to punish ${COLOR_NAME[them]}'s last move (${bestNo})`
+                : `lets the win slip (${bestNo} kept ${COLOR_NAME[me]} winning)`;
         return { headline: `${numbered(m)} ${chance}. ${drop}.`, points, better };
       }
       const what = c.cls === "blunder" ? "a blunder" : c.cls === "mistake" ? "a mistake" : "an inaccuracy";

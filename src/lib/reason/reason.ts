@@ -11,7 +11,7 @@
 import { Chess } from "chess.js";
 import { attacksFrom } from "../chess/board";
 import { placementFromFen } from "../chess/fen";
-import { COLOR_NAME, other, type Color, type Square } from "../chess/types";
+import { COLOR_NAME, PIECE_NAME, other, type Color, type Square } from "../chess/types";
 import type { Searcher } from "../deep/deep";
 import { evalFor, formatEval, type Evaluation } from "../engine/score";
 import { emptyMarks, type Marks } from "../facts/types";
@@ -21,6 +21,7 @@ import { narrate } from "./line";
 import { RP } from "./params";
 import { rerank } from "./ranker";
 import type { Alternative, Idea, MoveReasoning } from "./types";
+import { byMove, moveClause, standingFor, toMove } from "./words";
 
 export interface LineInput {
   pv: string[];
@@ -50,6 +51,8 @@ export interface ThreatInfo {
   uci: string;
   san: string;
   label: string;
+  /** The threatened move itself, to say it in words (`toMove`). */
+  move: VariationMove;
   /** "winning the bishop on g4", "with mate in 2", … */
   why: string;
   /** How much it would gain, mover-relative centipawns (large for mate). */
@@ -118,6 +121,33 @@ function purpose(fen: string, pv: string[], e: Evaluation, mover: Color, backing
   return first.isCheck ? "with a dangerous check" : "";
 }
 
+/**
+ * What a threat wins, said once: nothing when the move already says it ("takes the bishop" needs no
+ * "winning a bishop"), and a mate in words.
+ */
+function threatTail(t: ThreatInfo): string {
+  if (!t.why) return "";
+  const n = t.why.match(/^with mate in (\d+)$/);
+  if (n) return Number(n[1]) <= 1 ? "" : `, leading to checkmate in ${n[1]} moves`;
+  if (t.move.captured && t.why === `winning ${t.move.captured === "q" ? "the" : "a"} ${PIECE_NAME[t.move.captured]}`) return "";
+  if (t.move.isCheck && /check$/.test(t.why)) return "";
+  return `, ${t.why}`;
+}
+
+/** What a threat is after, short enough for a headline: "checkmate", "to win a bishop", else the move. */
+function threatGoal(t: ThreatInfo): string {
+  if (t.mates) return "checkmate";
+  const w = t.why.match(/^winning (.+)$/);
+  if (w) return `to win ${w[1]}`;
+  return `${toMove(t.move, t.label)}${t.why ? `, ${t.why}` : ""}`;
+}
+
+/** "This threatens to win a rook (Bh5+)." The move goes in brackets unless the goal already names it. */
+const threatSentence = (t: ThreatInfo) => {
+  const g = threatGoal(t);
+  return ` This threatens ${g}${g.includes(`(${t.label})`) ? "" : ` (${t.label})`}.`;
+};
+
 /** The opponent's best move if the side to move passed: their threat, if it's concrete. */
 export async function findThreat(fen: string, search: Searcher, depth: number, reference: Evaluation): Promise<ThreatInfo | null> {
   const nf = nullMove(fen);
@@ -136,7 +166,9 @@ export async function findThreat(fen: string, search: Searcher, depth: number, r
     uci: rm.uci,
     san: rm.san,
     label: short(rm),
-    why: purpose(nf, r.pv, r.eval, them, size),
+    move: rm,
+    // A mating move says "which is checkmate" itself.
+    why: rm.san.includes("#") ? "" : purpose(nf, r.pv, r.eval, them, size),
     size,
     mates,
     marks: { ...emptyMarks(), arrows: [{ from: rm.from, to: rm.to, tone: "danger" }] },
@@ -148,8 +180,14 @@ function headlineOf(label: string, ideas: Idea[]): string {
   const good = ideas.filter((i) => i.tone !== "danger");
   if (!good.length) return `${label} is a quiet move: its point shows up in the engine line.`;
   const [a, ...rest] = good;
-  const b = rest.find((x) => x.kind !== a.kind && x.weight >= a.weight * RP.headlineSecondRatio && !a.phrase.includes(x.phrase));
-  return `${label} ${a.phrase}${b ? `${a.phrase.includes(",") ? "," : ""} and ${b.phrase}` : ""}.`;
+  // "wins a pawn and threatens to win a pawn" is one pawn said twice.
+  const gain = (p: string) => p.match(/^(?:wins|threatens to win) (.+)$/)?.[1];
+  const same = (x: Idea) => !!gain(a.phrase) && gain(a.phrase) === gain(x.phrase);
+  const b = rest.find((x) => x.kind !== a.kind && x.weight >= a.weight * RP.headlineSecondRatio && !a.phrase.includes(x.phrase) && !same(x));
+  if (!b) return `${label} ${a.phrase}.`;
+  // Two long ideas read better as two sentences than as one with "and" in the middle.
+  if ((a.phrase + " " + b.phrase).split(" ").length > 18) return `${label} ${a.phrase}. It also ${b.phrase}.`;
+  return `${label} ${a.phrase}${a.phrase.includes(",") ? "," : ""} and ${b.phrase}.`;
 }
 
 export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null> {
@@ -184,8 +222,8 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
       if (!existed) {
         ideas.push({
           kind: "threat",
-          phrase: `threatens ${t.label}${t.why ? `, ${t.why}` : ""}`,
-          text: `It threatens ${t.label}${t.why ? `, ${t.why}` : ""}, so ${COLOR_NAME[them]} has to spend the next move on it.`,
+          phrase: `threatens ${threatGoal(t)}`,
+          text: `If ${COLOR_NAME[them]} doesn't react, ${moveClause(t.move)} (${t.label})${threatTail(t)}.`,
           tone: "opportunity",
           evidence: "engine",
           weight: t.mates ? RP.threatMate : RP.threatBase + Math.min(RP.threatMax, t.size / RP.threatScale),
@@ -213,7 +251,7 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
         const mated = evalAfter.kind === "mate" && evalAfter.winner === them;
         parried = !(mated || netCaptures(first.fenAfter, line.pv.slice(1), them, 8).swing >= 1);
       }
-      const text = `${COLOR_NAME[them]} was threatening ${th.label}${th.why ? `, ${th.why}` : ""}.`;
+      const text = `${COLOR_NAME[them]} was threatening ${toMove(th.move, th.label)}${threatTail(th)}.`;
       opponentThreat = { san: th.san, text, parried, marks: th.marks, line: th.line };
       // When the reply is that very move, "stops …Bxc5" would contradict the line: say nothing either way.
       if (parried && !first.isCheck && !replayed) {
@@ -229,12 +267,12 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
           kind: "parry",
           phrase: saves
             ? first.captured
-              ? `trades off the attacked ${pieceName.split(" on ")[0]} instead of losing it to ${th.label}`
-              : `gets the ${pieceName.split(" on ")[0]} out of the way of ${th.label}`
+              ? `trades off the attacked ${pieceName.split(" on ")[0]} instead of losing it`
+              : `moves the ${pieceName.split(" on ")[0]} out of danger`
             : th.mates
-              ? `stops the mate threat ${th.label}`
-              : `stops ${th.label}`,
-          text: saves ? `${text} ${first.captured ? `The ${pieceName.split(" on ")[0]} takes something with it instead.` : `The ${pieceName.split(" on ")[0]} steps away.`}` : `${text} ${first.san} takes care of it.`,
+              ? `stops the checkmate threat (${th.label})`
+              : `stops ${COLOR_NAME[them]}'s threat${/^to win /.test(threatGoal(th)) ? ` ${threatGoal(th)}` : ""} (${th.label})`,
+          text: saves ? `${text} ${first.captured ? `The ${pieceName.split(" on ")[0]} takes something with it instead.` : `The ${pieceName.split(" on ")[0]} steps away.`}` : `${text} This move stops it.`,
           tone: "info",
           evidence: "engine",
           weight: th.mates ? RP.parryMate : RP.parryBase + Math.min(RP.parryMax, th.size / RP.parryScale),
@@ -254,17 +292,21 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
     const sv = buildVariation(inp.fen, second.pv, 6).moves;
     if (sv[0] && (isBest ? gap >= RP.altGap : true)) {
       const rep = sv[1];
-      let repIdea = rep ? purpose(sv[0].fenAfter, second.pv.slice(1), second.eval, them) : "";
+      const repIdea = rep ? purpose(sv[0].fenAfter, second.pv.slice(1), second.eval, them) : "";
+      let threat = "";
       // A reply with no point of its own: what it threatens next is usually why the alternative is worse.
       if (rep && !repIdea && isBest && search && !rep.san.includes("#")) {
         const t = await findThreat(rep.fenAfter, search, Math.max(10, depth - 2), second.eval).catch(() => null);
-        if (t) repIdea = `threatening ${t.label}${t.why ? `, ${t.why}` : ""}`;
+        if (t) threat = threatSentence(t);
       }
+      const was = standingFor(evalAfter, me);
+      const would = standingFor(second.eval, me);
+      const compare = `${COLOR_NAME[me]} would be ${would === was ? `${would}, but by less` : `${would} instead of ${was}`} (${formatEval(second.eval)} against ${formatEval(evalAfter)}).`;
       const text = isBest
-        ? `${moveLabel(sv[0])} is weaker (${formatEval(second.eval)} against ${formatEval(evalAfter)})${rep ? `: ${COLOR_NAME[them]} answers ${moveLabel(rep)}${repIdea ? `, ${repIdea}` : ""}` : ""}.`
+        ? `${moveLabel(sv[0])} is weaker${rep ? `: ${COLOR_NAME[them]} answers ${byMove(rep, moveLabel(rep))}${repIdea ? `, ${repIdea}` : ""}` : ""}.${threat} ${compare}`
         : gap > RP.aboutAsGood
-          ? `${moveLabel(sv[0])} is about as good (${formatEval(second.eval)}): the engine sees almost no difference.`
-          : `The engine prefers ${moveLabel(sv[0])} (${formatEval(second.eval)}).`;
+          ? `${moveLabel(sv[0])} is about as good: the engine sees almost no difference.`
+          : `${moveLabel(sv[0])} was a little stronger (${formatEval(second.eval)}).`;
 
       alternatives.push({
         san: sv[0].san,
@@ -285,23 +327,25 @@ export async function reasonMove(inp: ReasonInput): Promise<MoveReasoning | null
     const rideas = boardIdeas(reply, { after: afterMoves.slice(1), evalAfter: -mv(evalAfter, me) }).filter((i) => i.kind !== "material" && i.kind !== "trade");
     const top = rideas.find((i) => CONCRETE.has(i.kind) || i.kind === "threat" || i.kind === "check");
     const recapture2 = !!(first.captured && reply.captured && reply.to === first.to);
-    const takes = reply.captured && !recapture2 ? `taking ${nm(placementFromFen(reply.fenBefore), reply.to)}` : "";
-    const extra = top && !takes.includes(top.phrase) ? gerund(top.phrase) : "";
+    const extra = top ? gerund(top.phrase) : "";
     const damage = wins ? [] : consequences(inp.fen, line!.pv, me);
-    const leaves = damage.length ? `, leaving ${COLOR_NAME[me]} with ${damage.slice(0, 2).join(" and ")}` : "";
-    let what = wins || [recapture2 ? "taking back" : takes, extra].filter(Boolean).join(" and ");
+    const leaves = damage.length ? ` ${COLOR_NAME[me]} is left with ${damage.slice(0, 2).join(" and ")}.` : "";
+    let threat = "";
+    // The move itself is said in words below ("by taking the knight on c3 with the pawn"): only what it achieves here.
+    const what = wins || extra;
     const marks: Marks = { ...emptyMarks(), arrows: [{ from: reply.from, to: reply.to, tone: "danger" }], squares: top?.marks.squares ?? [] };
     // A reply that wins nothing and has no point of its own: what it threatens is why the move was bad.
-    if (!what && !leaves && search && !nearBest && !reply.san.includes("#")) {
+    // Not after a capture: with a recapture pending, a threat found by passing isn't a real one.
+    if (!what && !leaves && search && !nearBest && !reply.san.includes("#") && !reply.captured) {
       const t = await findThreat(reply.fenAfter, search, Math.max(10, depth - 2), evalAfter).catch(() => null);
       if (t) {
-        what = `threatening ${t.label}${t.why ? `, ${t.why}` : ""}`;
+        threat = threatSentence(t);
         marks.arrows.push(...t.marks.arrows.map((a) => ({ ...a, dashed: true })));
       }
     }
     refutation = {
       san: reply.san,
-      text: `${COLOR_NAME[them]} answers ${moveLabel(reply)}${what ? `, ${what}` : ""}${leaves}.`,
+      text: `${COLOR_NAME[them]} answers ${recapture2 ? `by taking back with ${reply.piece === "p" ? "the pawn" : `the ${PIECE_NAME[reply.piece]}`} (${moveLabel(reply)})` : byMove(reply, moveLabel(reply))}${what ? `, ${what}` : ""}.${leaves}${threat}`,
       marks,
       line: { fen: first.fenAfter, pv: line!.pv.slice(1), label: moveLabel(reply) },
     };

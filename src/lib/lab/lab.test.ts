@@ -3,7 +3,7 @@ import { emptyMarks } from "../facts/types";
 import { DEFAULT_REASON_PARAMS } from "../reason/params";
 import { predict } from "../reason/ranker";
 import { buildVariation } from "../variation";
-import { parseGain, realized, reward } from "./critic";
+import { parseGain, plainIssues, realized, reward } from "./critic";
 import { datedLines, parseLoop, phaseOf } from "./watch";
 import { splitOf } from "./dataset";
 import { auc, fitReward, trainRanker, type IdeaExample, type Preference } from "./train";
@@ -37,7 +37,7 @@ describe("reading claims", () => {
 
 describe("reward and splits", () => {
   it("averages the dimensions that apply and charges for false claims", () => {
-    const dims = { truth: 1, cause: null, specificity: 1, contrast: null, style: 1, brevity: 1 };
+    const dims = { truth: 1, cause: null, plain: 1, specificity: 1, contrast: null, style: 1, brevity: 1 };
     expect(reward(dims, 0)).toBeCloseTo(100);
     expect(reward(dims, 1)).toBeCloseTo(92);
   });
@@ -95,7 +95,7 @@ describe("learned models", () => {
 
   it("fits the reward to the owner's choices", () => {
     const r = rng(5);
-    const card = (brevity: number, truth: number) => ({ dims: { truth, cause: 0.8, specificity: 0.8, contrast: null, style: 1, brevity }, falseClaims: 0 });
+    const card = (brevity: number, truth: number) => ({ dims: { truth, cause: 0.8, plain: 0.8, specificity: 0.8, contrast: null, style: 1, brevity }, falseClaims: 0 });
     // An owner who mostly cares about short cards.
     const prefs: Preference[] = Array.from({ length: 80 }, () => {
       const a = card(r.next(), r.next());
@@ -137,5 +137,23 @@ describe("watch", () => {
     expect(tune!.gens[1]).toMatchObject({ valDiff: 0.31, valT: 1.9, changes: "shoreUp 9→12.5, luft 8→9" });
     expect(phaseOf("gen 4: train +0.00 (t 0.0)")).toBe("tuning");
     expect(phaseOf("converged: nothing the critic can still improve")).toBe("idle");
+  });
+});
+
+describe("plain", () => {
+  const line = (text: string) => ({ section: "", text, source: { kind: "line" as const, of: "played" as const } });
+  const codes = (t: string) => plainIssues([line(t)]).issues.map((i) => i.code);
+  it("flags what a beginner can't read", () => {
+    expect(codes("After 23…Rh2 24.Qf3 Rf2 25.Qxf2 gxf2+, White is a piece down (−3.90).")).toContain("plain-move-list");
+    expect(codes("The engine prefers 31…Nf6 (+7.58).")).toContain("plain-notation");
+    expect(codes("Engine line: 11.d5 Bxc3 12.dxc6 (+1.97).")).toEqual(expect.arrayContaining(["plain-move-list", "plain-tangled"]));
+    expect(codes("Wins the exchange.")).toContain("plain-jargon");
+    expect(codes("The score is 2.50 now, +2.50.")).toContain("plain-bare-eval");
+  });
+  it("accepts moves in words, verdicts and explained terms", () => {
+    expect(codes("Black answers by moving the rook to h2 (23…Rh2), attacking the queen.")).toEqual([]);
+    expect(codes("If both sides play well from here, the queens are traded. White is clearly better (+2.87).")).toEqual([]);
+    expect(codes("The knight forks the queen and the rook: both can't be saved at once.")).toEqual([]);
+    expect(plainIssues([line("23.Qf5 is the best move here.")]).plain).toBe(1);
   });
 });

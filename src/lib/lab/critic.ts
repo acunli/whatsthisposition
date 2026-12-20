@@ -9,6 +9,8 @@
  *  - specificity: concrete pieces, squares and moves rather than fallbacks, mobility counts or
  *    "N points of material";
  *  - contrast: why not the next best (when it is clearly worse), or what the better move does;
+ *  - plain: could a beginner read it? No strings of moves, no bare numbers, jargon explained,
+ *    moves said in words as well as notation, short sentences;
  *  - style and length: broken wording, repeats, sentences too long, a wall of text.
  *
  * Every finding is an `Issue` with a code, so the worst rules can be found and fixed in general
@@ -30,8 +32,8 @@ import type { Sample } from "./dataset";
 import type { Explained } from "./generate";
 import type { Referee } from "./referee";
 
-export type Dim = "truth" | "cause" | "specificity" | "contrast" | "style" | "brevity";
-export const DIMS: Dim[] = ["truth", "cause", "specificity", "contrast", "style", "brevity"];
+export type Dim = "truth" | "cause" | "plain" | "specificity" | "contrast" | "style" | "brevity";
+export const DIMS: Dim[] = ["truth", "cause", "plain", "specificity", "contrast", "style", "brevity"];
 
 export interface Issue {
   code: string;
@@ -61,7 +63,7 @@ export interface RewardWeights {
 }
 
 export const DEFAULT_REWARD: RewardWeights = {
-  dims: { truth: 0.3, cause: 0.25, specificity: 0.15, contrast: 0.15, style: 0.1, brevity: 0.05 },
+  dims: { truth: 0.3, cause: 0.2, plain: 0.2, specificity: 0.1, contrast: 0.1, style: 0.05, brevity: 0.05 },
   falsePenalty: 8,
 };
 
@@ -110,6 +112,14 @@ export function parseGain(text: string): number | null {
 }
 
 const mentionsMate = (t: string) => /\bmate\b|checkmate/i.test(t);
+
+/** What a threat says it wins: "winning a knight", or the piece the move takes ("to take the knight on g5"). */
+function claimOf(text: string): number | null {
+  const g = parseGain(text);
+  if (g !== null) return g;
+  const t = text.match(/\b(?:to take|takes|taking) (the (?:queen|rook|bishop|knight|pawn)) on [a-h][1-8]/);
+  return t ? wordsValue(t[1]) : null;
+}
 
 // ---- Line facts ---------------------------------------------------------------------------
 
@@ -205,7 +215,7 @@ async function checkIdea(c: Ctx, text: string, i: Idea, of: "played" | "better")
     }
   } else if (i.kind === "parry" && i.line && of === "played") {
     c.claims++;
-    const works = await threatWorks(c, i.line.pv[0], parseGain(i.text), mentionsMate(i.text));
+    const works = await threatWorks(c, i.line.pv[0], claimOf(i.text), mentionsMate(i.text));
     if (works) flag(c, "false-parry", 3, text, `says the move stops ${i.line.pv[0]}, but the referee says it still works`);
   } else if ((i.kind === "fork" || (i.kind === "restrict" && i.phrase.startsWith("traps"))) && !isBad(c.s.cm.cls)) {
     c.claims++;
@@ -223,8 +233,16 @@ async function checkIdea(c: Ctx, text: string, i: Idea, of: "played" | "better")
  * probes themselves.
  */
 async function checkReplyThreat(c: Ctx, text: string, afterReply: string, threatener: Color, code: string) {
-  const m = text.match(/threatening …?([^,\s.]+)(?:, (winning [^,.]+|with mate[^,.]*))?/);
-  if (!m) return;
+  // "This threatens to win a rook (Bh5+)", "threatens checkmate (Qxf7#)", "threatening to take the
+  // queen on d2 with the pawn (axb4), winning …", or the older "threatening axb4, winning …".
+  const at = text.search(/threaten(?:s|ing) /);
+  if (at < 0) return;
+  const rest = text.slice(at);
+  const san = rest.match(/\((?:\d+\.+|…)?([A-Za-z][^)\s]*)\)/)?.[1] ?? rest.match(/^threaten(?:s|ing) …?([A-Za-z][^,\s.(]*)/)?.[1];
+  if (!san) return;
+  const won = rest.match(/\b(?:to win|winning) ([^,.():]+)/)?.[1]?.trim();
+  const mate = /^threaten(?:s|ing) checkmate|with mate|leading to checkmate/.test(rest);
+  const m = [rest, san, mate ? "with mate" : won ? `winning ${won}` : undefined];
   const nf = nullMove(afterReply);
   if (!nf) return;
   let uci: string | null = null;
@@ -262,7 +280,9 @@ export function realized(i: Idea, after: VariationMove[], me: Color): boolean | 
   const within = (n: number) => after.slice(0, n);
   switch (i.kind) {
     case "prepare": {
-      const san = i.phrase.match(/(?:prepares|lever) …?([A-Za-z0-9+#=-]+)/)?.[1]?.replace(/[+#]$/, "");
+      // The move in brackets ("prepares to move the bishop to h4 (Bh4)"), else the square of a pawn push, else the older "prepares Bh4".
+      const pm = i.phrase.match(/\(…?([A-Za-z0-9+#=-]+)\)/)?.[1] ?? i.phrase.match(/pawn push …?([a-h][1-8])/)?.[1] ?? i.phrase.match(/(?:prepares|lever) …?([A-Za-z0-9+#=-]+)/)?.[1];
+      const san = pm?.replace(/[+#]$/, "");
       if (!san) return null;
       return mine.slice(0, 3).some((x) => x.san.replace(/[+#]$/, "") === san || x.to === san);
     }
@@ -330,10 +350,74 @@ function styleIssues(lines: CardLine[], issues: Issue[]) {
     const up = t.match(/comes out .+? up \(([-+]?\d+\.\d+)\)/);
     if (up && Math.abs(Number(up[1])) < 0.5) issues.push({ code: "material-vs-eval", sev: 2, text: t, detail: `material up but the engine says ${up[1]}: compensation isn't explained` });
     if (words.length < 3 && l.source.kind !== "headline") issues.push({ code: "too-short", sev: 1, text: t, detail: "fragment" });
-    const k = t.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").slice(0, 7).join(" ");
-    if (seen.has(k)) issues.push({ code: "repeats", sev: 1, text: t, detail: "the card says this twice" });
-    seen.set(k, (seen.get(k) ?? 0) + 1);
+    // The same opening within a section, or the same whole sentence anywhere ("Black is winning if
+    // both sides play well" after the played move and after the better one is two different facts).
+    const norm = t.toLowerCase().replace(/[^a-z0-9 ]/g, "");
+    const keys = [`${l.section}|${norm.split(" ").slice(0, 7).join(" ")}`, `*|${norm}`];
+    if (keys.some((k) => seen.has(k))) issues.push({ code: "repeats", sev: 1, text: t, detail: "the card says this twice" });
+    for (const k of keys) seen.set(k, (seen.get(k) ?? 0) + 1);
   }
+}
+
+// ---- Plain: could a beginner follow it? ------------------------------------------------------
+
+const SAN = String.raw`(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?`;
+const MOVE_RUN = new RegExp(String.raw`(?:\d+(?:\.|…)\s*|…)?${SAN}(?:\s+(?:\d+(?:\.|…)\s*|…)?${SAN}){2,}`);
+/** Notation in prose. A bare square ("to h2") is a word, not notation: a pawn move counts only with its number, "…" or a check. */
+const PIECE_SAN = String.raw`(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?|[a-h][1-8]=[QRBN])[+#]?`;
+const SAN_TOKEN = new RegExp(String.raw`(?:^|[\s,:;])(?:(?:\d+(?:\.|…)|…)${SAN}|${PIECE_SAN}|[a-h][1-8][+#])(?=[\s,.;:!?)]|$)`, "g");
+const EVAL_NUM = /[+−-]\d+\.\d\d\b|#-?\d+\b/;
+const VERDICT = /\b(winning|better|worse|level|equal|losing|stronger|weaker|ahead|behind|checkmate|mate|up|down)\b/i;
+/** Words a beginner doesn't know, unless the card explains them where they appear. */
+const JARGON: RegExp[] = [
+  /\bthe exchange\b/, /\bluft\b/, /\boutpost\b/, /\bfianchett/, /\bzwischenzug\b/, /\btempo\b/, /\bprophyla/, /\bbattery\b/, /\bx-ray/,
+  /\bcentralis/, /\bactivates?\b/, /\bdevelop(s|ment)?\b/, /\bconcession\b/, /\bshores? up\b/, /\bkicks?\b/, /\bpawn break\b/, /\bpawn storm\b/,
+  /\b(half-)?open [a-h]-file\b|\bopen file\b/, /\bisolated\b/, /\bpassed pawn\b/, /\bskewers?\b/, /\bpins?\b|\bpinned\b/, /\bforks?\b/,
+  /\bdiscovered\b|\buncovers?\b/, /\bhanging\b/, /\blever\b/, /\bfiring line\b/, /\bcramps?\b/, /\bback-rank\b/, /\bloose\b/,
+  /\binitiative\b/, /\bcompensation\b/, /\bseventh rank\b/,
+];
+const CONVOLUTED: RegExp[] = [/once the captures settle/, /picking it up with/, /reply above comes first/, /as much attack as it had defence/, /leaving (one|two) repl/, /sets up a sequence/i, /^Engine line:/];
+
+/**
+ * Plainness of each sentence: a string of moves, a number with no words for who is better, a chess
+ * word the card never explains, notation with no words for the move, a long or tangled sentence.
+ * The card's own move and the better move may lead a sentence in notation: the board shows them.
+ */
+export function plainIssues(lines: CardLine[]): { issues: Issue[]; plain: number } {
+  const issues: Issue[] = [];
+  const all = lines.map((l) => l.text).join(" ");
+  const glossed = (re: RegExp) => {
+    for (const l of lines) {
+      const at = l.text.search(re);
+      if (at >= 0 && /[:(—]|, (which|so|where|bringing|ready)\b| so /.test(l.text.slice(at))) return true;
+    }
+    return false;
+  };
+  const unexplained = JARGON.filter((re) => re.test(all) && !glossed(re));
+  let total = 0;
+  let n = 0;
+  for (const l of lines) {
+    for (const sentence of l.text.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+      let pen = 0;
+      const add = (code: string, sev: 1 | 2, detail: string) => {
+        issues.push({ code: `plain-${code}`, sev, text: sentence, detail });
+        pen += sev;
+      };
+      if (MOVE_RUN.test(sentence)) add("move-list", 2, "a string of moves in the sentence");
+      if (EVAL_NUM.test(sentence) && !VERDICT.test(sentence.replace(/\([^)]*\)/g, ""))) add("bare-eval", 2, "an engine number with no words for who is better");
+      const jar = unexplained.filter((re) => re.test(sentence));
+      if (jar.length) add("jargon", 1, `unexplained: ${jar.map((re) => sentence.match(re)?.[0]).join(", ")}`);
+      const prose = sentence.replace(/\([^)]*\)/g, "").replace(/^\s*\d+(?:\.|…)\S+/, "");
+      const bare = prose.match(SAN_TOKEN)?.length ?? 0;
+      if (bare) add("notation", 1, `${bare} move(s) in notation only`);
+      if (sentence.split(/\s+/).length > 24) add("long", 1, `${sentence.split(/\s+/).length} words`);
+      const conv = CONVOLUTED.find((re) => re.test(sentence));
+      if (conv) add("tangled", 1, `"${sentence.match(conv)?.[0]}"`);
+      total += Math.min(3, pen) / 3;
+      n++;
+    }
+  }
+  return { issues, plain: n ? +(1 - total / n).toFixed(3) : 1 };
 }
 
 // ---- Grading ----------------------------------------------------------------------------------
@@ -354,7 +438,7 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
     const src = l.source;
     if (src.kind === "idea") await checkIdea(c, l.text, src.idea, src.of);
     else if (src.kind === "refutation") {
-      if (/threatening/.test(l.text) && l.line) {
+      if (/threaten(s|ing)/.test(l.text) && l.line) {
         const v = buildVariation(l.line.fen, l.line.pv.slice(0, 1), 1).moves[0];
         if (v) await checkReplyThreat(c, l.text, v.fenAfter, them, "false-reply-threat");
       } else {
@@ -363,7 +447,7 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
       }
     } else if (src.kind === "threat" && l.line) {
       c.claims++;
-      const works = await threatWorks(c, l.line.pv[0], parseGain(l.text), mentionsMate(l.text));
+      const works = await threatWorks(c, l.line.pv[0], claimOf(l.text), mentionsMate(l.text));
       if (works === false) flag(c, "false-ignored-threat", 3, l.text, `says the threat ${l.line.pv[0]} is ignored, but the referee says it doesn't work`);
     } else if (src.kind === "alternative" && l.line) {
       const alt = l.line.pv[0];
@@ -374,7 +458,7 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
         if (/is weaker/.test(l.text) && d < 15) flag(c, "false-alternative", 3, l.text, `says ${alt} is weaker; referee: played ${cpFor(refPlayed.eval, me)}, ${alt} ${cpFor(refAlt.eval, me)}`);
         if (/about as good/.test(l.text) && Math.abs(d) > 80) flag(c, "alternative-not-equal", 2, l.text, `says about as good; referee differs by ${d} cp`);
       }
-      if (/threatening/.test(l.text)) {
+      if (/threaten(s|ing)/.test(l.text)) {
         const v = buildVariation(m.fenBefore, l.line.pv.slice(0, 2), 2).moves;
         if (v.length === 2) await checkReplyThreat(c, l.text, v[1].fenAfter, them, "false-reply-threat");
       } else {
@@ -383,15 +467,17 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
       }
     } else if (src.kind === "line") {
       const uci = src.of === "played" ? m.uci : cm.bestUci;
-      const up = l.text.match(/(White|Black) (comes out (?:ahead by )?(.+?)(?: up)? \(|is (?:behind by )?(.+?)(?: down)? \()/);
-      if (up && uci) {
+      // "White comes out a piece up", "Black is a pawn down", "White is behind by …": the first that names material.
+      for (const up of uci ? l.text.matchAll(/(White|Black) (comes out|is) (?:ahead by |behind by )?([^.(:]+?)(?: up| down)?(?= \(|[.:]|$)/g) : []) {
         const who: Color = up[1] === "White" ? "w" : "b";
-        const a = wordsValue((up[3] ?? up[4] ?? "").toLowerCase());
-        if (a !== null && a >= 2) await checkMaterial(c, l.text, up[2].startsWith("comes") ? who : other(who), a, m.fenBefore, [uci], "false-line-material");
+        const a = wordsValue(up[3].toLowerCase());
+        if (a === null) continue;
+        if (a >= 2) await checkMaterial(c, l.text, up[2] === "comes out" ? who : other(who), a, m.fenBefore, [uci!], "false-line-material");
+        break;
       }
     } else if (src.kind === "headline" && cm.cls === "miss" && cm.bestUci) {
-      if (/which wins material/.test(l.text)) await checkMaterial(c, l.text, me, 2, m.fenBefore, [cm.bestUci], "false-missed-material");
-      if (/misses a forced mate/.test(l.text)) await checkMate(c, l.text, me, m.fenBefore, [cm.bestUci], "false-missed-mate");
+      if (/which wins material|misses a way to win material/.test(l.text)) await checkMaterial(c, l.text, me, 2, m.fenBefore, [cm.bestUci], "false-missed-material");
+      if (/misses a forced (?:mate|checkmate)/.test(l.text)) await checkMate(c, l.text, me, m.fenBefore, [cm.bestUci], "false-missed-mate");
     }
     if (src.kind === "headline" && /It allows mate/.test(l.text)) await checkMate(c, l.text, them, m.fenBefore, [m.uci], "false-allows-mate");
   }
@@ -427,7 +513,7 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
         cause = named ? 1 : 0.4;
         if (!named) flag(c, "missed-win-unnamed", 2, b?.headline ?? card[0].text, `the better move wins ${bestWins}; its explanation doesn't say how`);
       } else {
-        const reason = p.refutation && /,/.test(p.refutation.text);
+        const reason = p.refutation && /,|\bby taking\b|\bis left with\b|\bthreatens\b/.test(p.refutation.text);
         const other = card.some((l) => l.section === "What goes wrong" && l.source.kind !== "refutation");
         cause = reason || other ? 1 : 0.3;
         if (cause < 1) flag(c, "why-unclear", 2, p.refutation?.text ?? card[0].text, "the card names the reply but not what it does");
@@ -470,7 +556,8 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
     const two = await ref.lines(m.fenBefore, 2);
     if (two.length === 2 && cpFor(two[0].eval, me) - cpFor(two[1].eval, me) >= 50) {
       const alt = card.find((l) => l.source.kind === "alternative");
-      contrast = !alt ? 0 : /answers .+?, /.test(alt.text) ? 1 : 0.5;
+      // Within the sentence: a move label's own dot ("19.Bxe8") doesn't end it.
+      contrast = !alt ? 0 : /answers (?:[^.]|\d\.)*?, |This threatens/.test(alt.text) ? 1 : 0.5;
       if (contrast < 1) flag(c, alt ? "why-not-thin" : "why-not-missing", 2, alt?.text ?? head, "the next best is clearly worse and the card doesn't say why");
     }
   } else if (bad) {
@@ -480,12 +567,14 @@ export async function grade(s: Sample, e: Explained, ref: Referee, w: RewardWeig
   // Style and length.
   styleIssues(card, c.issues);
   const styleCount = c.issues.filter((i) => i.sev === 1 && !i.code.startsWith("unrealized")).length;
+  const pl = plainIssues(card);
+  c.issues.push(...pl.issues);
   const style = Math.max(0, 1 - 0.25 * styleCount);
   const words = card.reduce((n, l) => n + l.text.split(/\s+/).length, 0);
   const budget = bad ? 150 : cm.cls === "brilliant" ? 220 : 110;
   const brevity = words <= budget ? 1 : Math.max(0, 1 - (words - budget) / budget);
 
-  const dims: Record<Dim, number | null> = { truth, cause, specificity: Math.max(0, spec), contrast, style, brevity };
+  const dims: Record<Dim, number | null> = { truth, cause, plain: pl.plain, specificity: Math.max(0, spec), contrast, style, brevity };
   const score = reward(dims, c.falseClaims, w);
   return { id: s.id, cls: cm.cls, score, dims, claims: c.claims, falseClaims: c.falseClaims, words, issues: c.issues, ideas: ideaVerdicts };
 }

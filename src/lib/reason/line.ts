@@ -7,6 +7,9 @@ import { buildVariation, type VariationMove } from "../variation";
 import { relRank } from "./geometry";
 import { gainWords, materialWords } from "./ideas";
 import { RP } from "./params";
+import { standing } from "./words";
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import type { LineStory } from "./types";
 
 export function scoreSheet(moves: VariationMove[]): string {
@@ -35,14 +38,14 @@ export function narrate(fen: string, pv: string[], e: Evaluation, mover: Color, 
     const a = moves[i];
     const b = moves[i + 1];
     if (a.captured && b?.captured && b.to === a.to && a.captured === b.captured) {
-      if (a.captured !== "p") events.push(a.captured === "q" ? "the queens come off" : `the ${PIECE_NAME[a.captured]}s are traded`);
+      if (a.captured !== "p") events.push(`the ${PIECE_NAME[a.captured]}s are traded`);
       i++;
       continue;
     }
-    if (a.promotion) events.push(`the pawn promotes on ${a.to}`);
+    if (a.promotion) events.push(`a pawn becomes a new ${PIECE_NAME[a.promotion]} on ${a.to}`);
   }
   const mate = moves[moves.length - 1].san.includes("#");
-  if (mate) events.push("it's mate");
+  if (mate) events.push("it ends in checkmate");
   // Far down a line the engine's moves are guesses: count material only within about eight plies.
   else if (settled && end <= RP.lineMaterialPlies) {
     const base = placementFromFen(baseFen ?? fen);
@@ -75,6 +78,12 @@ export function narrate(fen: string, pv: string[], e: Evaluation, mover: Color, 
   const sheet = scoreSheet(moves);
   const list = [...new Set(events)];
   const joined = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
-  const text = list.length ? `After ${sheet}, ${joined} (${formatEval(e)}).` : `Engine line: ${sheet} (${formatEval(e)}).`;
+  // In words, without the moves: the sentence itself opens the line on the board (its label isn't in the text).
+  // Who stands better first, then how: "White is winning if both sides play well: the knights are traded…".
+  const text = mate
+    ? `If both sides play well, ${joined} (${formatEval(e)}).`
+    : list.length
+      ? `${cap(standing(e))} if both sides play well: ${joined} (${formatEval(e)}).`
+      : `${cap(standing(e))} if both sides play well (${formatEval(e)}).`;
   return { moves: sheet, text, eval: e, line: { fen, pv: moves.map((m) => m.uci), label: sheet } };
 }

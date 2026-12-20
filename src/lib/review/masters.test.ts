@@ -129,17 +129,17 @@ describe("master book", () => {
     const book = explainReviewMove(r.moves[4], r.moves[3]);
     const text = book.opening!.map((p) => p.text).join(" ");
     expect(text).toMatch(/reached this position in 900 games and chose 3\.Nc3 in 10% of them/);
-    expect(text).toMatch(/Other choices here: 3\.cxd5 \(89%\)/);
-    expect(book.opening!.find((p) => p.text.startsWith("Other"))!.lines![0]).toMatchObject({ pv: ["c4d5"], label: "3.cxd5" });
+    expect(text).toMatch(/The commonest other choice here is to take the pawn on d5 with the pawn \(3\.cxd5, 89%\)/);
+    expect(book.opening!.find((p) => p.text.startsWith("The commonest"))!.lines![0]).toMatchObject({ pv: ["c4d5"], label: "3.cxd5" });
 
     const left = explainReviewMove(r.moves[5], r.moves[4]);
-    expect(left.opening![0].text).toMatch(/This leaves opening theory\. In 90 games, strong players played 3…dxc4 \(67%\) or 3…c6 \(22%\)/);
+    expect(left.opening![0].text).toMatch(/This leaves opening theory\. In 90 games, strong players most often chose to take the pawn on c4 with the pawn \(3…dxc4, 67%\)\. Other choices were rarer \(3…c6 22%\)/);
 
     const o = explainOpening(r)!;
     expect(o.leftPly).toBe(6);
     const all = o.points.map((p) => p.text).join(" ");
     expect(all).toMatch(/followed opening theory up to 3\.Nc3: 5 moves in all/);
-    expect(all).toMatch(/Black left the book with 3…a6/);
+    expect(all).toMatch(/Black left known opening theory with 3…a6/);
     expect(all).toMatch(/The main line goes on 3…dxc4 4\.e4/);
     expect(o.points.find((p) => p.text.startsWith("The main line"))!.line).toMatchObject({ pv: ["d5c4", "e2e4"] });
   });
@@ -151,6 +151,6 @@ describe("master book", () => {
     expect(r.bookUntil).toBe(4);
     const all = explainOpening(r)!.points.map((p) => p.text).join(" ");
     expect(all).toMatch(/Theory runs out after 3\.Nc3: too few games/);
-    expect(all).not.toMatch(/left the book/);
+    expect(all).not.toMatch(/left known opening theory/);
   });
 });

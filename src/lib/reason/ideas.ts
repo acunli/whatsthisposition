@@ -21,6 +21,7 @@ import { buildVariation, type VariationMove } from "../variation";
 import { CENTRE, aims, dirsOf, filePawns, kingZone, loose, ray, relRank, zonePressure } from "./geometry";
 import { RP } from "./params";
 import type { Idea, IdeaKind } from "./types";
+import { moveAction, times, toMove } from "./words";
 
 export interface IdeaContext {
   /** The engine line after the move, opponent first (verified moves). */
@@ -88,19 +89,19 @@ export function consequences(fen: string, pv: string[], who: Color, maxPlies = 1
   const pa = classifyPawns(a).filter((x) => x.color === who);
   const pb = classifyPawns(b).filter((x) => x.color === who);
   const doubled = pb.find((x) => x.doubled && !pa.some((y) => y.doubled && fileIndex(y.sq) === fileIndex(x.sq)));
-  if (doubled) out.push(`doubled ${FILE(doubled.sq)}-pawns`);
+  if (doubled) out.push(`two pawns stacked on the ${FILE(doubled.sq)}-file`);
   const isolated = pb.find((x) => x.isolated && !pa.some((y) => y.isolated && y.sq === x.sq) && !doubled);
-  if (isolated) out.push(`an isolated pawn on ${isolated.sq}`);
+  if (isolated) out.push(`a lone pawn on ${isolated.sq} that no other pawn can protect`);
   const k = kingSquare(b, who);
   if (k && relRank(k, who) <= 1 && (fileIndex(k) <= 2 || fileIndex(k) >= 5)) {
     const cover = (p: Placement) => [-1, 0, 1].filter((d) => {
       const f = fileIndex(k) + d;
       return f >= 0 && f < 8 && ALL_SQUARES.some((s) => fileIndex(s) === f && p[s]?.type === "p" && p[s]!.color === who && relRank(s, who) >= 1 && relRank(s, who) <= 2);
     }).length;
-    if (cover(b) < cover(a)) out.push("a king with pawns missing from its shelter");
+    if (cover(b) < cover(a)) out.push("fewer pawns guarding the king");
   }
   const bishops = (p: Placement) => ALL_SQUARES.filter((s) => p[s]?.color === who && p[s]!.type === "b").length;
-  if (bishops(a) === 2 && bishops(b) < 2) out.push("no bishop pair");
+  if (bishops(a) === 2 && bishops(b) < 2) out.push("one bishop instead of two");
   return out;
 }
 
@@ -132,7 +133,7 @@ export function gainWords(c: { mine: string[]; theirs: string[]; swing: number }
     }
   }
   if (!mine.length) return materialWords(c.swing);
-  if (mine.length === 1 && mine[0] === "r" && theirs.length === 1 && (theirs[0] === "n" || theirs[0] === "b")) return "the exchange";
+  if (mine.length === 1 && mine[0] === "r" && theirs.length === 1 && (theirs[0] === "n" || theirs[0] === "b")) return `a rook for a ${theirs[0] === "n" ? "knight" : "bishop"}`;
   const main = pieceList(mine);
   if (!theirs.length) return main;
   return `${main} for ${pieceList(theirs, false)}`;
@@ -144,7 +145,7 @@ export function materialWords(n: number): string {
   if (a === 2) return "two pawns";
   if (a === 3) return "a piece";
   if (a === 4) return "a piece and a pawn";
-  if (a === 5) return "the exchange plus a pawn";
+  if (a === 5) return "a rook's worth";
   if (a === 9) return "a queen's worth";
   return `${a} points of material`;
 }
@@ -221,20 +222,20 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
   const swing = net.swing;
   const reply = ctx.after[0];
   const recaptured = !!(m.captured && reply?.captured && reply.to === m.to);
-  const firstGrab = ctx.after.find((x) => x.color === me && x.captured);
   if (swing >= 1 && (m.captured || ctx.after.slice(0, 5).some((x) => x.captured)) && ctx.goodMove === false) {
     // The line wins material for a while, but the engine says the move is a mistake: it comes back.
     if (m.captured) ideas.push(idea("material", `grabs ${nm(before, m.to)}`, `Grabs ${nm(before, m.to)}, but the engine expects ${COLOR_NAME[me]} to give the material back.`, RP.materialGrabBack));
   } else if (swing >= 1 && (m.captured || ctx.after.slice(0, 5).some((x) => x.captured))) {
-    const via = !m.captured && firstGrab ? `, picking it up with ${firstGrab.color === "w" ? `${firstGrab.moveNumber}.` : `${firstGrab.moveNumber}…`}${firstGrab.san}` : "";
-    const how = m.captured ? `takes ${nm(before, m.to)}` : "sets up a sequence";
-    const grabLabel = firstGrab ? `${firstGrab.color === "w" ? `${firstGrab.moveNumber}.` : `${firstGrab.moveNumber}…`}${firstGrab.san}` : "";
+    const gain = gainWords(net);
+    const text = m.captured
+      ? `Takes ${nm(before, m.to)}. When the trades are over, ${COLOR_NAME[me]} has won ${gain}.`
+      : `Starts a series of moves that wins ${gain} when the trades are over.`;
     ideas.push(
       withLine(
-        idea("material", `wins ${gainWords(net)}${via}`, `${cap(how)} and wins ${gainWords(net)} once the captures settle${via}.`, RP.materialWinBase + RP.materialWinPerPoint * Math.min(swing, 9), {
+        idea("material", `wins ${gain}`, text, RP.materialWinBase + RP.materialWinPerPoint * Math.min(swing, 9), {
           squares: [{ sq: m.to, tone: "opportunity", style: "ring" }],
         }, "opportunity", "engine"),
-        via ? grabLabel : "once the captures settle",
+        m.captured ? "When the trades are over" : "Starts a series of moves",
       ),
     );
   } else if (m.captured && recaptured && swing >= -0.5) {
@@ -330,7 +331,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     const behind = pin.absolute ? "the king" : `the ${PIECE_NAME[after[pin.behind]!.type]}`;
     const pawnPin = after[pin.pinned]!.type === "p";
     ideas.push(
-      idea("pin", `pins ${nm(after, pin.pinned)} to ${behind}`, `Pins ${nm(after, pin.pinned)} to ${behind}${pin.absolute ? ": it can't move at all" : ""}.`, pawnPin ? RP.pinPawn : pin.absolute ? RP.pinAbsolute : RP.pinRelative, {
+      idea("pin", `pins ${nm(after, pin.pinned)} to ${behind}`, `Pins ${nm(after, pin.pinned)} to ${behind}${pin.absolute ? ": it can't move at all" : `: if it moves, ${behind} can be taken`}.`, pawnPin ? RP.pinPawn : pin.absolute ? RP.pinAbsolute : RP.pinRelative, {
         arrows: [{ from: pin.pinner, to: pin.behind, tone: "opportunity", dashed: true }],
         squares: [{ sq: pin.pinned, tone: "danger", style: "ring" }],
       }),
@@ -352,7 +353,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       const check = after[t]!.type === "k";
       const real = check || val(after[t]!.type) >= val(x.type) || !attackersOf(after, t, them).length;
       ideas.push(
-        idea("attack", check ? "gives a discovered check" : real ? `uncovers an attack on ${nm(after, t)}` : `opens the line of ${nm(after, sq)} to ${nm(after, t)}`, check ? `Moving away uncovers check from ${nm(after, sq)}.` : `Moving away uncovers ${nm(after, sq)}, which now hits ${nm(after, t)}.`, check ? RP.discoveredCheck : real ? RP.discoveredReal : RP.discoveredLine, {
+        idea("attack", check ? "gives check by moving out of the way" : real ? `opens up an attack on ${nm(after, t)}` : `opens the line of ${nm(after, sq)} to ${nm(after, t)}`, check ? `Moving away opens up a check from ${nm(after, sq)}.` : `Moving out of the way lets ${nm(after, sq)} attack ${nm(after, t)}.`, check ? RP.discoveredCheck : real ? RP.discoveredReal : RP.discoveredLine, {
           arrows: [{ from: sq, to: t, tone: "opportunity" }],
           squares: [{ sq: m.from, tone: "opportunity", style: "dashed" }],
         }),
@@ -372,9 +373,13 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     const kind = !pawns.w && !pawns.b ? "open" : !pawns[me] ? "half-open" : null;
     if (kind && piece === "r") {
       const uses = lineUses(ctx, me, (x) => fileIndex(x.from) === f || fileIndex(x.to) === f);
-      const aimText = target ? `, aiming at ${nm(after, target)}${first !== target ? ` behind ${nm(after, first!)}` : ""}` : "";
+      const aimText = target ? `, aiming at ${nm(after, target)}${first !== target ? ` once ${nm(after, first!)} moves away` : ""}` : "";
+      // "Open file" said in words: a file with no pawns on it, or none of the rook's own side. The
+      // headline keeps only a direct target: "once the queen moves away" is for the longer text.
+      const free = kind === "open" ? "where no pawns block it" : `where no ${COLOR_NAME[me]} pawn blocks it`;
+      const aimShort = target && first === target ? aimText : "";
       ideas.push(
-        idea("line", `takes the ${kind} ${FILE(m.to)}-file${aimText}`, `The rook takes the ${kind} ${FILE(m.to)}-file${aimText}.`, (kind === "open" ? RP.fileOpen : RP.fileHalfOpen) + (target ? RP.fileTarget : 0) + (uses ? RP.fileUsed : 0), {
+        idea("line", `puts the rook on the ${FILE(m.to)}-file, ${free}${aimShort}`, `The rook goes to the ${FILE(m.to)}-file, ${free}${aimText}.`, (kind === "open" ? RP.fileOpen : RP.fileHalfOpen) + (target ? RP.fileTarget : 0) + (uses ? RP.fileUsed : 0), {
           arrows: target ? [{ from: m.to, to: target, tone: "opportunity" }] : [],
           bands: [{ kind: "file", index: f, tone: "opportunity" }],
         }),
@@ -455,7 +460,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     const flankKing = fileIndex(theirK) <= 2 || fileIndex(theirK) >= 5;
     const flankPawn = fileIndex(m.to) <= 2 || fileIndex(m.to) >= 5;
     if (piece === "p" && flankKing && flankPawn && Math.abs(fileIndex(m.to) - fileIndex(theirK)) <= 1 && relRank(theirK, me) >= 6 && relRank(m.to, me) >= 3) {
-      ideas.push(idea("king-attack", "pushes the pawn storm towards the king", `Pushes a pawn towards the ${COLOR_NAME[them]} king, to pry open lines in front of it.`, RP.pawnStorm));
+      ideas.push(idea("king-attack", "pushes a pawn towards the enemy king", `Pushes a pawn towards the ${COLOR_NAME[them]} king, to break up the pawns that shelter it.`, RP.pawnStorm));
     }
   }
   if (m.isCastle) {
@@ -463,20 +468,20 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
   } else if (piece === "k" && myK) {
     const was = zonePressure(before, m.from, them);
     const now = zonePressure(after, m.to, them);
-    if (was - now >= 2) ideas.push(idea("king-safety", "steps the king out of the firing line", `The king steps out of the firing line (fewer enemy pieces aim at it now).`, RP.kingSafety, {}, "info"));
+    if (was - now >= 2) ideas.push(idea("king-safety", "moves the king to a safer square", `The king moves to a safer square: fewer enemy pieces aim at it now.`, RP.kingSafety, {}, "info"));
   }
   if (piece === "p" && myK && relRank(myK, me) === 0 && (fileIndex(myK) <= 2 || fileIndex(myK) >= 5) && Math.abs(fileIndex(m.from) - fileIndex(myK)) <= 1 && relRank(m.to, me) === 2) {
     const backRankThreat = ALL_SQUARES.some((s) => after[s]?.color === them && (after[s]!.type === "r" || after[s]!.type === "q"));
-    if (backRankThreat) ideas.push(idea("luft", "makes luft for the king", `Makes an escape square for the king, so back-rank checks lose their sting.`, RP.luft, {}, "info"));
+    if (backRankThreat) ideas.push(idea("luft", "makes an escape square for the king", `Makes an escape square for the king, so a check on the back row can't be checkmate.`, RP.luft, {}, "info"));
   }
 
   // ---- Pieces: outposts, centre, activity, restriction ------------------------------
   if (moverLoose) {
     // A piece that can simply be taken gets no credit for where it stands.
   } else if ((piece === "n" || piece === "b") && isOutpost(after, m.to, me) && !isOutpost(before, m.from, me)) {
-    ideas.push(idea("outpost", `plants the ${name} on the ${m.to} outpost`, `Plants the ${name} on ${m.to}: a pawn defends it and no enemy pawn can chase it away.`, RP.outpost, { squares: [{ sq: m.to, tone: "opportunity", style: "fill" }] }));
+    ideas.push(idea("outpost", `plants the ${name} on ${m.to}, where no pawn can chase it away`, `Plants the ${name} on ${m.to}: a pawn defends it and no enemy pawn can chase it away.`, RP.outpost, { squares: [{ sq: m.to, tone: "opportunity", style: "fill" }] }));
   } else if (piece === "n" && CENTRE.includes(m.to) && !CENTRE.includes(m.from)) {
-    ideas.push(idea("centre", "centralises the knight", `Centralises the knight on ${m.to}, where it reaches the most squares.`, RP.centralise));
+    ideas.push(idea("centre", "brings the knight to the centre", `Brings the knight to the centre on ${m.to}, where it controls the most squares.`, RP.centralise));
   }
   if (["n", "b", "r", "q"].includes(piece) && !m.captured && !moverLoose) {
     const worst = worstPiece(before, me);
@@ -493,7 +498,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     if (worst === m.from && ma - mb >= 3) {
       ideas.push(idea("activate", `brings the passive ${name} into play`, `Brings the ${name}, ${COLOR_NAME[me]}'s least active piece, into play${reach()}.`, RP.activateWorst));
     } else if (ma - mb >= 5 && !ideas.some((i) => i.kind === "line")) {
-      ideas.push(idea("activate", `activates the ${name}`, `Activates the ${name}${reach()}.`, RP.activate));
+      ideas.push(idea("activate", `makes the ${name} more active`, `Makes the ${name} more active${reach()}.`, RP.activate));
     }
   }
   // Enemy pieces losing their squares: restriction, or a trapped piece.
@@ -520,9 +525,11 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       }
       if (lost.length >= 2 && now <= 3) {
         const left = safeMobility(after, sq, attacksFrom(after, sq));
-        const rest = left.length <= 2 ? `, which can now only go to ${left.join(" or ")}` : ", which is running short of squares";
+        const rest = !left.length ? ", which has no safe square left" : left.length <= 2 ? `, which can now only go to ${left.join(" or ")}` : ", which is running short of squares";
+        const squares = lost.slice(0, 3);
+        const listed = squares.length > 1 ? `${squares.slice(0, -1).join(", ")} and ${squares[squares.length - 1]}` : squares[0];
         ideas.push(
-          idea("restrict", `restricts ${nm(after, sq)}`, `Takes ${lost.slice(0, 3).join(", ")} away from ${nm(after, sq)}${rest}.`, RP.restrict, {
+          idea("restrict", `restricts ${nm(after, sq)}`, `Takes the square${squares.length > 1 ? "s" : ""} ${listed} away from ${nm(after, sq)}${rest}.`, RP.restrict, {
             squares: lost.map((t) => ({ sq: t, tone: "danger" as const, style: "pit" as const })),
           }),
         );
@@ -573,10 +580,10 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     const mineA = pa.filter((x) => x.color === me);
     const newPassed = mineA.filter((x) => x.passed && !pb.some((y) => y.color === me && y.passed && (y.sq === x.sq || (x.sq === m.to && y.sq === m.from))));
     const passer = newPassed.find((x) => x.sq === m.to || relRank(x.sq, me) >= 3);
-    if (passer) ideas.push(idea("passed", `creates a passed pawn on ${passer.sq}`, `Creates a passed pawn on ${passer.sq}: no enemy pawn can stop it any more.`, relRank(passer.sq, me) >= 4 ? RP.passedNewAdvanced : RP.passedNew, { squares: [{ sq: passer.sq, tone: "opportunity", style: "ring" }] }));
+    if (passer) ideas.push(idea("passed", `creates a pawn on ${passer.sq} that no enemy pawn can stop`, `Creates a passed pawn on ${passer.sq}: no enemy pawn can stop it on its way to becoming a queen.`, relRank(passer.sq, me) >= 4 ? RP.passedNewAdvanced : RP.passedNew, { squares: [{ sq: passer.sq, tone: "opportunity", style: "ring" }] }));
     else if (piece === "p" && pb.some((y) => y.sq === m.from && y.passed)) {
       const rr = relRank(m.to, me);
-      ideas.push(idea("passed", `pushes the passed pawn to ${m.to}`, `Pushes the passed pawn to ${m.to}${rr >= 5 ? ", close to promotion" : ""}.`, rr >= 5 ? RP.passedPushFar : RP.passedPush, { arrows: [{ from: m.from, to: m.to, tone: "opportunity" }] }));
+      ideas.push(idea("passed", `pushes the pawn to ${m.to}, on its way to becoming a queen`, `Pushes the pawn to ${m.to}${rr >= 5 ? ", close to becoming a queen" : ""}: no enemy pawn can stop it.`, rr >= 5 ? RP.passedPushFar : RP.passedPush, { arrows: [{ from: m.from, to: m.to, tone: "opportunity" }] }));
     }
     // Damage done to their structure by a capture.
     if (m.captured) {
@@ -586,18 +593,21 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       const isolated = theirsA.find((x) => x.isolated && !theirsB.some((y) => y.sq === x.sq && y.isolated));
       if (doubled || isolated) {
         const what = doubled ? `doubles ${COLOR_NAME[them]}'s pawns on the ${FILE(doubled.sq)}-file` : `leaves ${COLOR_NAME[them]} with an isolated pawn on ${isolated!.sq}`;
-        ideas.push(idea("structure", what, `${cap(what)}: a long-term weakness.`, RP.structure, { squares: [{ sq: (doubled ?? isolated)!.sq, tone: "danger", style: "ring" }] }));
+        const plain = doubled
+          ? `Leaves ${COLOR_NAME[them]} with two pawns on the ${FILE(doubled.sq)}-file, one in front of the other: they can't protect each other, a weakness for later.`
+          : `Leaves ${COLOR_NAME[them]} with a lone pawn on ${isolated!.sq}, with no pawns beside it to protect it: a weakness for later.`;
+        ideas.push(idea("structure", what, plain, RP.structure, { squares: [{ sq: (doubled ?? isolated)!.sq, tone: "danger", style: "ring" }] }));
       }
     }
   }
   if (piece === "p" && !m.captured) {
     const hits = attacksFrom(after, m.to).filter((s) => after[s]?.color === them && after[s]!.type === "p");
-    if (hits.length) ideas.push(idea("pawn-break", `challenges ${nm(after, hits[0])}`, `A pawn break: it challenges ${nm(after, hits[0])} to open lines.`, RP.pawnBreak, { arrows: [{ from: m.to, to: hits[0], tone: "opportunity" }] }));
+    if (hits.length) ideas.push(idea("pawn-break", `challenges ${nm(after, hits[0])}`, `Pushes a pawn to attack ${nm(after, hits[0])} and open lines for the pieces.`, RP.pawnBreak, { arrows: [{ from: m.to, to: hits[0], tone: "opportunity" }] }));
     const pieceHits = attacksFrom(after, m.to).filter((s) => after[s]?.color === them && after[s]!.type !== "p" && after[s]!.type !== "k");
     if (pieceHits.length && !ideas.some((i) => i.kind === "fork" || i.kind === "attack"))
-      ideas.push(idea("attack", `kicks ${nm(after, pieceHits[0])}`, `The pawn kicks ${nm(after, pieceHits[0])}, which has to move.`, RP.kick, { arrows: [{ from: m.to, to: pieceHits[0], tone: "opportunity" }] }));
+      ideas.push(idea("attack", `chases away ${nm(after, pieceHits[0])}`, `The pawn attacks ${nm(after, pieceHits[0])}, which has to move.`, RP.kick, { arrows: [{ from: m.to, to: pieceHits[0], tone: "opportunity" }] }));
     if (relRank(m.to, me) === 4 && !attackersOf(after, m.to, them).some((a) => after[a]!.type === "p") && !ideas.some((i) => i.kind === "pawn-break"))
-      ideas.push(idea("space", `gains space on the ${fileIndex(m.to) < 4 ? "queenside" : "kingside"}`, `Gains space: the pawn on ${m.to} cramps ${COLOR_NAME[them]}'s pieces behind it.`, RP.space));
+      ideas.push(idea("space", `gains space on the ${fileIndex(m.to) < 4 ? "queenside" : "kingside"}`, `Gains space: the pawn on ${m.to} takes squares away from ${COLOR_NAME[them]}'s pieces.`, RP.space));
   }
 
   // ---- Pressure on a target: piling up attackers --------------------------------------
@@ -609,7 +619,9 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       const def = attackersOf(after, t, them).length;
       if (atk >= 2 && atk >= def) {
         ideas.push(
-          idea("attack", `adds pressure on ${nm(after, t)}`, `Adds a ${atk === def ? "" : "decisive "}attacker on ${nm(after, t)}: ${atk} attackers against ${def} defender${def === 1 ? "" : "s"}.`, atk > def ? RP.pressureDecisive : RP.pressure, {
+          idea("attack", `adds pressure on ${nm(after, t)}`, atk > def
+            ? `Attacks ${nm(after, t)} ${times(atk)} while it is defended only ${times(def)}, so it can be won.`
+            : `Attacks ${nm(after, t)} ${times(atk)}, as often as it is defended: one more attacker and it falls.`, atk > def ? RP.pressureDecisive : RP.pressure, {
             arrows: attackersOf(after, t, me).map((a) => ({ from: a, to: t, tone: "opportunity" as const, thin: a !== m.to })),
             squares: [{ sq: t, tone: "danger", style: "ring" }],
           }),
@@ -626,7 +638,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       const atk = attackersOf(after, t, them).length;
       const defBefore = attackersOf(before, t, me).length;
       if (atk >= 1 && atk >= defBefore && !loose(before, t)) {
-        ideas.push(idea("defence", `shores up ${nm(after, t)}`, `Shores up ${nm(after, t)}, which was under as much attack as it had defence (${atk} against ${defBefore}).`, RP.shoreUp, { squares: [{ sq: t, tone: "info", style: "ring" }] }, "info"));
+        ideas.push(idea("defence", `adds a defender to ${nm(after, t)}`, `Adds a defender to ${nm(after, t)}: it was attacked ${times(atk)} and defended ${atk > defBefore ? "only " : "just "}${times(defBefore)}.`, RP.shoreUp, { squares: [{ sq: t, tone: "info", style: "ring" }] }, "info"));
         break;
       }
     }
@@ -648,14 +660,14 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     if (rooks.length === 2 && myK && relRank(myK, me) === 0 && (fileIndex(myK) <= 2 || fileIndex(myK) >= 6)) {
       const connected = between(rooks[0], rooks[1]).every((x) => !after[x]);
       const wasConnected = between(rooks[0], rooks[1]).every((x) => !before[x]) && before[rooks[0]]?.type === "r" && before[rooks[1]]?.type === "r";
-      if (connected && !wasConnected) ideas.push(idea("development", "connects the rooks", "Connects the rooks: development is complete and they can now support each other.", RP.connectRooks, {}, "info"));
+      if (connected && !wasConnected) ideas.push(idea("development", "connects the rooks", "Connects the rooks: nothing stands between them now, so they protect each other.", RP.connectRooks, {}, "info"));
     }
   }
 
   // ---- Development (opening) -------------------------------------------------------
   const moveNo = Number(m.fenBefore.split(" ")[5]);
   if (moveNo <= 15 && (piece === "n" || piece === "b") && relRank(m.from, me) === 0 && !m.captured) {
-    ideas.push(idea("development", `develops the ${name}`, `Develops the ${name}, bringing another piece into the game.`, moveNo <= 10 ? RP.developEarly : RP.develop, {}, "info"));
+    ideas.push(idea("development", `brings the ${name} into the game`, `Brings the ${name} out from its starting square, ready to join the game.`, moveNo <= 10 ? RP.developEarly : RP.develop, {}, "info"));
   }
 
   // ---- Defence ------------------------------------------------------------------------
@@ -664,7 +676,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
   }
   for (const s of ALL_SQUARES) {
     if (s === m.from || s === m.to || before[s]?.color !== me || !loose(before, s) || loose(after, s)) continue;
-    ideas.push(idea("defence", `protects ${nm(after, s)}`, `Protects ${nm(after, s)}, which was hanging.`, RP.protects, { squares: [{ sq: s, tone: "info", style: "ring" }] }, "info"));
+    ideas.push(idea("defence", `protects ${nm(after, s)}`, `Protects ${nm(after, s)}, which could have been taken for free.`, RP.protects, { squares: [{ sq: s, tone: "info", style: "ring" }] }, "info"));
     break;
   }
 
@@ -679,11 +691,11 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     const supports = next.from !== m.to && needsCover && !coverWasThere && attacksFrom(after, m.to).includes(next.to);
     if (clears || supports) {
       const trade = next.piece === "q" && attackersOf(nb, next.to, them).some((a) => nb[a]?.type === "q");
-      const purpose = trade ? ", offering a trade of queens" : next.isCheck ? ", with check" : "";
+      const purpose = trade ? ", offering a trade of queens" : "";
       const lbl = `${next.color === "w" ? "" : "…"}${next.san}`;
       ideas.push(
         withLine(
-          idea("prepare", `prepares ${lbl}${purpose}`, `It prepares ${lbl}${purpose}: the ${name} ${clears ? "clears the way" : `covers ${next.to}`}.`, trade ? RP.prepareTrade : RP.prepare, {
+          idea("prepare", `prepares ${toMove(next, lbl)}${purpose}`, `It prepares ${toMove(next, lbl)}${purpose}: the ${name} ${clears ? "clears the way" : `covers ${next.to}`}.`, trade ? RP.prepareTrade : RP.prepare, {
             arrows: [{ from: next.from, to: next.to, tone: "opportunity", dashed: true }],
           }, "opportunity", "engine"),
           lbl,
@@ -699,7 +711,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
       const lbl = `${lever.color === "w" ? "" : "…"}${lever.to}`;
       ideas.push(
         withLine(
-          idea("prepare", `backs up the pawn lever ${lbl} to pry open the ${FILE(m.to)}-file`, `The engine follows up with ${lbl}, hitting the pawn on the ${FILE(m.to)}-file: if it opens, the rook is already there.`, RP.lever, {
+          idea("prepare", `prepares the pawn push ${lbl} to open the ${FILE(m.to)}-file`, `Next comes the pawn push to ${lever.to} (${lbl}), hitting the pawn on the ${FILE(m.to)}-file: if the file opens, the rook is already there.`, RP.lever, {
             arrows: [{ from: lever.from, to: lever.to, tone: "opportunity", dashed: true }],
             bands: [{ kind: "file", index: f, tone: "opportunity" }],
           }, "opportunity", "engine"),
@@ -712,7 +724,7 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
   // ---- Concessions ---------------------------------------------------------------------
   if (loose(after, m.to) && !m.isCheck && swing <= 0 && !ideas.some((i) => i.kind === "material")) {
     const takers = attackersOf(after, m.to, them);
-    ideas.push(idea("concession", `leaves the ${name} loose`, `The ${name} on ${m.to} can be taken by ${takers.map((t) => nm(after, t)).join(" or ")}.`, RP.looseConcession, { arrows: takers.map((t) => ({ from: t, to: m.to, tone: "danger" as const })) }, "danger"));
+    ideas.push(idea("concession", `leaves the ${name} unprotected`, `The ${name} on ${m.to} can be taken by ${takers.map((t) => nm(after, t)).join(" or ")}.`, RP.looseConcession, { arrows: takers.map((t) => ({ from: t, to: m.to, tone: "danger" as const })) }, "danger"));
   }
   const castledKing = !!myK && (fileIndex(myK) <= 2 || fileIndex(myK) >= 6);
   if (piece === "p" && myK && castledKing && !ideas.some((i) => i.kind === "luft") && Math.abs(fileIndex(m.from) - fileIndex(myK)) <= 1 && Math.abs(rankIndex(m.from) - rankIndex(myK)) <= 1 && relRank(myK, me) <= 1) {
@@ -725,11 +737,11 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
     if ((rb.match(side) ?? []).length > (ra.match(side) ?? []).length) ideas.push(idea("concession", "gives up castling rights", "Gives up the right to castle.", RP.castlingRights, {}, "danger"));
   }
   const pinnedAfter = piece === "p" ? undefined : findPins(after).find((x) => x.pinned === m.to && after[x.pinner]?.color === them);
-  if (pinnedAfter) ideas.push(idea("concession", "walks into a pin", `The ${name} walks into a pin by ${nm(after, pinnedAfter.pinner)}.`, RP.walksIntoPin, { arrows: [{ from: pinnedAfter.pinner, to: pinnedAfter.behind, tone: "danger", dashed: true }] }, "danger"));
+  if (pinnedAfter) ideas.push(idea("concession", "walks into a pin", `The ${name} walks into a pin by ${nm(after, pinnedAfter.pinner)}: it can't move without exposing what stands behind it.`, RP.walksIntoPin, { arrows: [{ from: pinnedAfter.pinner, to: pinnedAfter.behind, tone: "danger", dashed: true }] }, "danger"));
 
   if (m.isCheck && !ideas.some((i) => i.kind === "material" || i.kind === "fork")) {
     const replies = new Chess(m.fenAfter).moves().length;
-    ideas.push(idea("check", replies <= 2 ? `gives check, leaving ${replies === 1 ? "one reply" : "two replies"}` : "gives check", replies <= 2 ? `Check, and ${COLOR_NAME[them]} has only ${replies === 1 ? "one legal reply" : "two legal replies"}.` : "Gives check, so the reply is forced.", replies <= 2 ? RP.checkFew : RP.check));
+    ideas.push(idea("check", replies <= 2 ? `gives check, leaving only ${replies === 1 ? "one way out" : "two ways out"}` : "gives check", replies <= 2 ? `Check, and ${COLOR_NAME[them]} has only ${replies === 1 ? "one legal reply" : "two legal replies"}.` : "Gives check, so the reply is forced.", replies <= 2 ? RP.checkFew : RP.check));
   }
   // Getting out of check.
   if (new Chess(m.fenBefore).inCheck() && !m.captured) {
@@ -741,10 +753,12 @@ export function boardIdeas(m: VariationMove, ctx: IdeaContext): Idea[] {
   if (ctx.goodMove && !ideas.some((i) => i.weight >= RP.quietThreshold && i.tone !== "danger")) {
     const plan = ctx.after.filter((x, i) => x.color === me && !(x.captured && ctx.after[i - 1]?.captured)).slice(0, 2);
     if (plan.length) {
-      const lbl = plan.map((x) => `${x.color === "w" ? "" : "…"}${x.san}`).join(" and ");
+      const lb = (x: VariationMove) => `${x.color === "w" ? "" : "…"}${x.san}`;
+      const lbl = lb(plan[0]);
+      const then = plan[1] ? `, then ${moveAction(plan[1], "ing")} (${lb(plan[1])})` : "";
       ideas.push(
         withLine(
-          idea("prepare", `prepares ${lbl}`, `The engine's plan continues with ${lbl}: this move is the first step.`, RP.planFallback, {
+          idea("prepare", `prepares ${toMove(plan[0], lbl)}`, `This starts a plan. Next comes ${moveAction(plan[0], "ing")} (${lbl})${then}.`, RP.planFallback, {
             arrows: plan.map((x) => ({ from: x.from, to: x.to, tone: "opportunity" as const, dashed: true })),
           }, "opportunity", "engine"),
           lbl,

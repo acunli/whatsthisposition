@@ -33,10 +33,10 @@ describe("board ideas", () => {
     expect(text(ideasOf("4k3/3n4/8/8/8/8/8/4KB2 w - - 0 1", "f1b5"))).toMatch(/Pins the knight on d7 to the king/);
   });
 
-  it("explains 21…Rh8: the half-open file, its target, and the queen trade it prepares", () => {
+  it("explains 21…Rh8: the file with no Black pawn, its target, and the queen trade it prepares", () => {
     const ideas = ideasOf(RH8, "f8h8", ["f4e3", "g7h6", "e3h6", "h8h6"]);
-    expect(text(ideas)).toMatch(/half-open h-file, aiming at the h3 pawn/);
-    expect(text(ideas)).toMatch(/prepares …Qh6, offering a trade of queens/);
+    expect(text(ideas)).toMatch(/the h-file, where no Black pawn blocks it, aiming at the h3 pawn/);
+    expect(text(ideas)).toMatch(/prepares to move the queen to h6 \(…Qh6\), offering a trade of queens/);
     expect(text(ideas)).not.toMatch(/safe squares/);
   });
 
@@ -45,7 +45,7 @@ describe("board ideas", () => {
     expect(text(ideasOf("4k3/8/8/2p5/1P6/8/8/4K3 w - - 0 1", "b4c5"))).toMatch(/passed pawn on c5/);
     expect(gainWords({ mine: ["q"], theirs: ["b"], swing: 6 })).toBe("the queen for a bishop");
     expect(gainWords({ mine: ["n", "p"], theirs: ["b"], swing: 1 })).toBe("a pawn");
-    expect(gainWords({ mine: ["r"], theirs: ["n"], swing: 2 })).toBe("the exchange");
+    expect(gainWords({ mine: ["r"], theirs: ["n"], swing: 2 })).toBe("a rook for a knight");
   });
 
   it("writes phrases a coach would", () => {
@@ -53,7 +53,7 @@ describe("board ideas", () => {
     expect(gerund("takes the pawn")).toBe("taking the pawn");
     expect(gerund("forks the king and the rook")).toBe("forking the king and the rook");
     const after = buildVariation(RH8, ["f8h8"]).moves[0].fenAfter;
-    expect(narrate(after, ["f4e3", "g7h6", "e3h6", "h8h6"], { kind: "cp", cp: 578 }, "b")?.text).toMatch(/the queens come off/);
+    expect(narrate(after, ["f4e3", "g7h6", "e3h6", "h8h6"], { kind: "cp", cp: 578 }, "b")?.text).toMatch(/the queens are traded/);
   });
 });
 
@@ -68,13 +68,13 @@ describe("move reasoning with the engine", () => {
 
     const rh8 = await reasonMove({ fen: RH8, uci: "f8h8", line: { pv: ["f8h8", "f4e3", "g7h6", "e3h6", "h8h6"], eval: { kind: "cp", cp: 578 }, depth: 14 }, search, depth: 12 });
     expect(rh8?.headline).toMatch(/h-file/);
-    expect(rh8?.line?.text).toMatch(/queens come off/);
+    expect(rh8?.line?.text).toMatch(/queens are traded/);
 
     // 11…Nc2+?? looks like a fork of king and queen, but the d3 bishop simply takes it.
     const fen = "r2q1rk1/ppp1ppb1/3p1npp/8/2PnP2B/2NBQ2P/PP3PP1/R3K2R b KQ - 1 11";
     const nc2 = await reasonMove({ fen, uci: "d4c2", search, depth: 12 });
     expect(kinds(nc2!.ideas)).not.toContain("fork");
-    expect(nc2?.refutation?.text).toMatch(/Bxc2, winning a knight/);
+    expect(nc2?.refutation?.text).toMatch(/by taking the knight on c2 with the bishop \(12\.Bxc2\), winning a knight/);
   }, 180_000);
 });
 
