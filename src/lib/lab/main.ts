@@ -13,6 +13,7 @@ import { cachedSearcher } from "./engine";
 import { explainSample } from "./generate";
 import { Referee } from "./referee";
 import { serve } from "./serve";
+import { watch } from "./watch";
 import { appendJsonl, readJsonl } from "./store";
 import { fitReward, ideaExamples, trainRanker, type IdeaExample, type Preference } from "./train";
 import { changedParams, clampParams, tune, type Evaluated } from "./tune";
@@ -194,7 +195,7 @@ async function loop() {
     const test = allSamples(lab, "test");
     const { grades } = await scoreSamples(lab, test, rewardOf(), 12);
     const sum = summarize(grades);
-    appendJsonl(`${LAB}/history.jsonl`, { ts: new Date().toISOString(), label: `loop-${cycle}-site`, split: "test", sha: gitSha(), ...sum, issues: undefined });
+    appendJsonl(`${LAB}/history.jsonl`, { ts: new Date().toISOString(), label: `loop-${cycle}-site`, split: "test", sha: gitSha(), ...sum, issues: Object.fromEntries(Object.entries(sum.issues).slice(0, 15)) });
     log(`site on test: reward ${sum.score}, false/100 ${sum.falsePer100}`);
     await fit(lab);
     const res = await runTune(lab, gens);
@@ -238,5 +239,6 @@ void main({
     await serve(lab, LAB, [...allSamples(lab, "val"), ...allSamples(lab, "test")]);
   },
   adopt: async () => adopt(),
+  watch: async () => watch(LAB),
   loop,
 });

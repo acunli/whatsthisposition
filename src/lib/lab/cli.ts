@@ -224,7 +224,7 @@ async function score() {
   writeFileSync(`${dir}/cards.json`, JSON.stringify(Object.fromEntries(cards)));
   writeFileSync(`${dir}/summary.json`, JSON.stringify(sum, null, 2));
   writeFileSync(`${dir}/report.md`, report(sum, grades, cards, new Map(samples.map((s) => [s.id, s])), `Explanation lab: ${label} (${split}, ${gitSha()})`));
-  appendJsonl(`${LAB}/history.jsonl`, { ts: new Date().toISOString(), label, split, sha: gitSha(), ...sum, issues: undefined, failed: failed.length });
+  appendJsonl(`${LAB}/history.jsonl`, { ts: new Date().toISOString(), label, split, sha: gitSha(), ...sum, issues: Object.fromEntries(Object.entries(sum.issues).slice(0, 15)), failed: failed.length });
   log(`reward ${sum.score} · false/100 ${sum.falsePer100} · dims ${JSON.stringify(sum.dims)} · ${failed.length} failed · ${((Date.now() - t0) / 1000).toFixed(0)} s · gen cache ${lab.genStats.hits}/${lab.genStats.misses} · ref cache ${lab.refStats.hits}/${lab.refStats.misses}`);
   if (failed.length) log(failed.slice(0, 5).join("\n"));
   log(`report: ${dir}/report.md`);

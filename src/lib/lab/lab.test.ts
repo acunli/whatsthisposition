@@ -4,6 +4,7 @@ import { DEFAULT_REASON_PARAMS } from "../reason/params";
 import { predict } from "../reason/ranker";
 import { buildVariation } from "../variation";
 import { parseGain, realized, reward } from "./critic";
+import { datedLines, parseLoop, phaseOf } from "./watch";
 import { splitOf } from "./dataset";
 import { auc, fitReward, trainRanker, type IdeaExample, type Preference } from "./train";
 import { clampParams, mutate, paired, rng } from "./tune";
@@ -104,5 +105,37 @@ describe("learned models", () => {
     const f = fitReward(prefs)!;
     expect(f.agreeFitted).toBeGreaterThan(f.agreeDefault);
     expect(f.reward.dims.brevity).toBeGreaterThan(f.reward.dims.truth);
+  });
+});
+
+describe("watch", () => {
+  const log = [
+    "23:58:10 fetched Ay7u's newest games",
+    "23:59:00 cycle 1: 10 new games, 648 cards, 0 feedback answers",
+    "23:59:30 site on test: reward 92.34, false/100 8.5",
+    "00:01:00 ranker: val AUC 0.803 (hand weights 0.720), test AUC 0.820 (hand 0.712)",
+    "00:01:01 tuning on 300 train cards, judged on 80 val cards",
+    "00:01:20 val baseline 95.56 (false 40) on 80 cards",
+    "00:02:20 gen 0: train +0.12 (t 1.4)  · val champion 95.56 · σ 0.21 · stale 1",
+    "00:03:20 gen 1: train +0.40 (t 2.6), val +0.31 (t 1.9) ACCEPTED shoreUp 9→12.5, luft 8→9 · val champion 95.87 · σ 0.25 · stale 0",
+    "00:04:00 converged after 2 generations; champion differs from the site in: shoreUp 9→12.5",
+    "00:04:30 diff report: scripts/eval/out/lab/candidate.md (56 cards differ; held-out reward 94.17 → 95.03)",
+    "00:05:00 cycle 1: 0 new games, 648 cards, 0 feedback answers",
+  ].join("\n");
+  it("dates UTC-only lines back from the file time, across midnight", () => {
+    const lines = datedLines(log, new Date("2026-12-19T00:05:03Z"));
+    expect(lines[0].at).toBe("2026-12-18T23:58:10.000Z");
+    expect(lines.at(-1)!.at).toBe("2026-12-19T00:05:00.000Z");
+  });
+  it("reads cycles, the tuning run and restarts", () => {
+    const { cycles, tune } = parseLoop(datedLines(log, new Date("2026-12-19T00:05:03Z")));
+    expect(cycles).toHaveLength(2);
+    expect(cycles[0]).toMatchObject({ i: 1, run: 1, cards: 648, siteReward: 92.34, siteFalse: 8.5, testAuc: 0.82, testHand: 0.712, gens: 2, converged: true, accepted: 1, diffCards: 56, heldSite: 94.17, heldCand: 95.03 });
+    expect(cycles[1]).toMatchObject({ i: 2, run: 2, cycle: 1 });
+    expect(tune!.baseline).toBe(95.56);
+    expect(tune!.gens.map((g) => [g.gen, g.accepted, g.valChampion])).toEqual([[0, false, 95.56], [1, true, 95.87]]);
+    expect(tune!.gens[1]).toMatchObject({ valDiff: 0.31, valT: 1.9, changes: "shoreUp 9→12.5, luft 8→9" });
+    expect(phaseOf("gen 4: train +0.00 (t 0.0)")).toBe("tuning");
+    expect(phaseOf("converged: nothing the critic can still improve")).toBe("idle");
   });
 });

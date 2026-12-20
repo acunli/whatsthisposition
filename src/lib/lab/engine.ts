@@ -7,6 +7,8 @@
  * their cached lite-engine searches (scripts/eval/out/miss-cache-*.jsonl) answer the lab too.
  */
 import { spawn } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import { delimiter, join } from "node:path";
 import type { Searcher, SearchRequest } from "../deep/deep";
 import { EngineClient, type EngineLine } from "../engine/client";
 import { JsonlStore } from "./store";
@@ -16,7 +18,26 @@ export interface NativeEngine {
   close(): void;
 }
 
-export function nativeEngine(bin = process.env.LAB_STOCKFISH ?? "stockfish", hashMb = 32): NativeEngine {
+/**
+ * The native Stockfish on PATH. `npm run` puts node_modules/.bin first, where the site's WASM build
+ * also answers to `stockfish` (several times slower): skip those folders.
+ */
+export function stockfishBin(): string {
+  if (process.env.LAB_STOCKFISH) return process.env.LAB_STOCKFISH;
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir || dir.includes("node_modules")) continue;
+    const f = join(dir, "stockfish");
+    try {
+      accessSync(f, constants.X_OK);
+      return f;
+    } catch {
+      // not here
+    }
+  }
+  return "stockfish";
+}
+
+export function nativeEngine(bin = stockfishBin(), hashMb = 32): NativeEngine {
   const p = spawn(bin, [], { stdio: ["pipe", "pipe", "ignore"] });
   let buf = "";
   let onLine: (l: string) => void = () => undefined;

@@ -14,7 +14,7 @@ games ──► review (as the site does) ──► samples ──► explain (t
                          champion ──► only if it also wins on games it never trained on ──► candidate report ──► you
 ```
 
-Everything lives in `src/lib/lab/`; outputs go to `scripts/eval/out/lab/` (gitignored). Needs native Stockfish (`brew install stockfish`; `LAB_STOCKFISH` for another path).
+Everything lives in `src/lib/lab/`; outputs go to `scripts/eval/out/lab/` (gitignored). Needs native Stockfish (`brew install stockfish`; `LAB_STOCKFISH` for another path). The lab skips `node_modules/.bin` when it looks for `stockfish`: under `npm run` that folder comes first on PATH and holds the site's WASM build, several times slower.
 
 ## Commands
 
@@ -27,9 +27,12 @@ npm run lab -- diff                                      # held-out cards that r
 npm run lab -- serve                                     # http://localhost:3377: pick the better card, tag what's wrong
 npm run lab -- adopt                                     # write the champion into src/lib/reason/params.ts (then review the diff)
 npm run lab -- loop [--gens 30] [--new 10]               # all of the above, forever; fetches Ay7u's newest games twice a day
+npm run lab -- watch                                     # http://localhost:3378: live dashboard of the loop (reads files only)
 ```
 
-Options: `LAB_POOL` (engines, default 4), `LAB_REF_DEPTH` (referee depth, default 18), `LAB_DIR`. `--offline` refuses any new engine search (everything from the caches).
+Keep the loop's output in `scripts/eval/out/lab/loop.log` (append with `>>` when restarting) so `watch` can chart every cycle: held-out reward of the site against the candidate, false claims, the current tuning run, the ranker's AUC against the hand weights, what the tuner changed, the most common issue codes and the log. It flags a loop that has stopped or gone quiet for 20 minutes.
+
+Options: `LAB_POOL` (engines, default 4), `LAB_REF_DEPTH` (referee depth, default 18), `LAB_DIR`, `LAB_PORT` (serve, 3377), `LAB_WATCH_PORT` (watch, 3378). `--offline` refuses any new engine search (everything from the caches).
 
 ## What the critic checks (`critic.ts`)
 
