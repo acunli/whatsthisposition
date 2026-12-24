@@ -530,8 +530,10 @@ export default function HeroStage({ game, progress, active, onMoment, badge, pin
       // The close-up follows the knight down as it lands.
       const ky = FLOAT * lift;
       tgtA.set(kx - 0.05, ky + 0.68, kz);
-      // On a phone the knight stands back, above the text.
-      const back = wide ? 1 : 1.75;
+      // On a phone the knight fills the space above the text (--lp-band in globals.css), from under
+      // the top bar to just over the text. A distance of 1.75 makes it 0.355 of the view's height.
+      const band = Math.min(Math.max(280, h - 300), 0.62 * h);
+      const back = wide ? 1 : (1.75 * 0.355 * h) / Math.max(150, band - 102);
       camA.set(kx + side * (2.5 * back + aim.sx * 0.12), ky + 0.12 - aim.sy * 0.08, kz + side * 3.15 * back);
       const fovB = 30;
       const tan = Math.tan(THREE.MathUtils.degToRad(fovB / 2));
@@ -546,13 +548,14 @@ export default function HeroStage({ game, progress, active, onMoment, badge, pin
       // A lens shift puts the knight beside the text (right of it, or above it on a phone), and
       // the board beside the replay's heading (or under it).
       const shiftX = wide ? -w * lerp(0.2, beside ? 0.13 : 0, e) : 0;
-      const shiftY = beside ? 0 : h * lerp(wide ? 0 : 0.28, wide ? -0.11 : -0.08, e);
+      const shiftY = beside ? 0 : lerp(wide ? 0 : h / 2 - (42 + band) / 2, h * (wide ? -0.11 : -0.08), e);
       camera.setViewOffset(w, h, shiftX, shiftY, w, h);
       camera.updateProjectionMatrix();
 
       const fog = scene.fog as THREE.Fog;
-      fog.near = lerp(3.2, dist * 0.92, e);
-      fog.far = lerp(11, dist * 1.7, e);
+      // The fog keeps its distance from the knight when the camera stands back.
+      fog.near = lerp(3.2 * back, dist * 0.92, e);
+      fog.far = lerp(11 * back, dist * 1.7, e);
       const fx = lerp(kx, 0, e);
       const fz = lerp(kz, 0.3 * side, e);
       // Hero shot: a key light low on the text's side, so the knight's far side falls into the dark

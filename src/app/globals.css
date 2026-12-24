@@ -8179,8 +8179,9 @@ a.btn {
   isolation: isolate;
 }
 
+/* --hero-h: the hero's height when it is taller than the screen (Home sets it), so the camera waits. */
 .lp-stage-3d {
-  height: calc(100svh + 150svh);
+  height: calc(var(--hero-h, 100svh) + 150svh);
 }
 
 .lp-view {
@@ -8229,9 +8230,47 @@ a.btn {
   opacity: calc(1 - var(--p, 0) * 1.6);
 }
 
+/* Phones: the knight has a band of its own at the top (HeroStage frames it there), and the text
+   starts under it on a shade that hides the board behind the form. */
 @media (max-aspect-ratio: 1/1) {
+  /* The text takes the bottom of the first screen (about 300px), the knight the rest. */
+  .lp {
+    --lp-band: clamp(280px, calc(100svh - 300px), 62svh);
+  }
+
   .lp-view::before {
-    background: linear-gradient(to top, rgb(var(--night-rgb) / 0.92), rgb(var(--night-rgb) / 0.6) 45%, transparent 68%);
+    display: none;
+  }
+
+  .lp-stage-3d .lp-hero {
+    align-content: start;
+    padding-top: var(--lp-band);
+    padding-bottom: 32px;
+  }
+
+  /* The text's own ground, under the knight's base: scrolling, it slides over the knight. It goes as
+     the camera pulls back, with the text. */
+  .lp-stage-3d .lp-hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent calc(var(--lp-band) - 24px), var(--stage) calc(var(--lp-band) + 12px));
+  }
+
+  /* The text is over the board here, not beside it: it is gone before the camera has moved far. */
+  .lp .lp-stage-3d .lp-hero-copy,
+  .lp .lp-stage-3d .lp-hero::before {
+    opacity: clamp(0, calc(1 - var(--p, 0) * 8), 1);
+  }
+
+  .lp-stage-3d .lp-h1 {
+    font-size: clamp(34px, 9vw, 44px);
+  }
+
+  .lp-stage-3d .lp-hero-lede {
+    margin: 12px 0 20px;
   }
 }
 
@@ -8242,12 +8281,13 @@ a.btn {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(to bottom, transparent 70%, var(--stage)),
+    linear-gradient(to bottom, transparent var(--fade-from, 70%), var(--stage)),
     radial-gradient(130% 100% at 58% 42%, transparent 50%, rgb(0 0 0 / var(--vignette, 0.6)));
 }
 
 :root[data-theme="light"] .lp-view::after {
   --vignette: 0.1;
+  --fade-from: 90%;
 }
 
 .lp-badge {
@@ -8326,6 +8366,15 @@ a.btn {
 /* Over the stage the hero's text fades as the camera moves off, before it reaches the top bar. */
 .lp-stage-3d .lp-hero-copy {
   opacity: clamp(0, calc(1.36 - var(--p, 0) * 3), 1);
+}
+
+/* A returning player's games make the hero taller than the screen: it keeps clear of the top bar
+   and scrolls by before the stage moves (Home sets --hero-h). */
+@media (min-aspect-ratio: 1001/1000) {
+  .lp-stage-3d .lp-hero:has(.glist) {
+    padding-top: 120px;
+    padding-bottom: 72px;
+  }
 }
 
 .lp-hero-lede {
@@ -8413,7 +8462,7 @@ a.btn {
 .lp-replay {
   position: absolute;
   z-index: 1;
-  top: 100svh;
+  top: var(--hero-h, 100svh);
   bottom: 0;
   left: 0;
   right: 0;

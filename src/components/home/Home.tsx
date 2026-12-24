@@ -198,6 +198,7 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
   // How far the page has scrolled through the stage: 0 on the hero shot, 1 on the whole board.
   // The stage draws only while on screen.
   const stageRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
   const progress = useRef(0);
   const [stageOn, setStageOn] = useState(true);
   useEffect(() => {
@@ -206,7 +207,13 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
     const on = () => {
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      progress.current = Math.min(1, Math.max(0, -r.top / (vh * 0.9)));
+      // A hero taller than the screen (a returning player's games, a short phone) scrolls by first:
+      // the stage grows by the difference and the camera waits for it.
+      const hero = heroRef.current?.offsetHeight ?? 0;
+      const extra = Math.max(0, hero - vh);
+      if (extra > 0) el.style.setProperty("--hero-h", `${hero}px`);
+      else el.style.removeProperty("--hero-h");
+      progress.current = Math.min(1, Math.max(0, (-r.top - extra) / (vh * 0.9)));
       el.style.setProperty("--p", progress.current.toFixed(3));
       // As the stage scrolls away, its subtitle and badge go first.
       el.style.setProperty("--out", Math.min(1, Math.max(0, (vh - r.bottom) / (vh * 0.25))).toFixed(3));
@@ -218,10 +225,13 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
     window.addEventListener("resize", on, { passive: true });
     const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([e]) => setStageOn(e.isIntersecting));
     io?.observe(el);
+    const ro = typeof ResizeObserver === "undefined" || !heroRef.current ? null : new ResizeObserver(on);
+    if (heroRef.current) ro?.observe(heroRef.current);
     return () => {
       window.removeEventListener("scroll", on);
       window.removeEventListener("resize", on);
       io?.disconnect();
+      ro?.disconnect();
     };
   }, []);
 
@@ -317,7 +327,7 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
           </div>
         )}
 
-        <section className={drag ? "lp-hero lp-hero-drop" : "lp-hero"} aria-labelledby="hero-title" {...dropHandlers}>
+        <section ref={heroRef} className={drag ? "lp-hero lp-hero-drop" : "lp-hero"} aria-labelledby="hero-title" {...dropHandlers}>
           <div className="lp-hero-copy">
             <h1 className={variant ? "lp-h1 lp-h1-long" : "lp-h1"} id="hero-title">
               {variant?.title ?? "Free chess game review."}
