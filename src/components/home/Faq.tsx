@@ -8,7 +8,7 @@ export function Faq({ items = FAQ, lede = "What people ask before they paste the
         <h2 className="h-section" id="faq-title">
           Questions
         </h2>
-        <p className="section-lede">{lede}</p>
+        {lede && <p className="section-lede">{lede}</p>}
       </div>
       <div className="faq-list">
         {items.map(({ q, a }) => (

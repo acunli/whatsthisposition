@@ -8,7 +8,7 @@ import type { FaqItem } from "./faq";
 import type { Landing } from "./landing";
 
 /** The social preview every page shares (1200×630). */
-export const OG_IMAGE = { url: "/og.png", width: 1200, height: 630, alt: `${SITE_NAME}: free chess game review, every move explained` };
+export const OG_IMAGE = { url: "/og.png?v=2", width: 1200, height: 630, alt: `${SITE_NAME}: free chess game review, every move explained` };
 
 /**
  * A landing page's metadata. Next.js replaces (doesn't merge) the layout's openGraph and twitter

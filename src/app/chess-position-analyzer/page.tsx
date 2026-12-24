@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { Studio } from "@/components/Studio";
+import { heroGame } from "@/lib/server/heroGame";
 import { Faq } from "@/components/home/Faq";
 import { Guide } from "@/components/landing/Guide";
 import { LANDING } from "@/lib/landing";
@@ -11,11 +12,11 @@ const page = LANDING.position;
 
 export const metadata: Metadata = landingMetadata(page);
 
-export default function ChessPositionAnalyzer() {
+export default async function ChessPositionAnalyzer() {
   return (
     <>
       <JsonLd data={landingGraph(page)} />
-      <Studio variant={{ title: page.h1, lede: page.lede, tool: "position" }}>
+      <Studio variant={{ title: page.h1, lede: page.lede, tool: "position" }} preview={await heroGame()}>
         <Guide
           title="What it shows"
           lede="The evaluation, and the reasons behind it."

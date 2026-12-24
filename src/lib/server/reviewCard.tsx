@@ -23,15 +23,16 @@ const ROOT = process.cwd();
 const font = (f: string) => readFile(join(ROOT, "src/assets/fonts", f));
 const PIECES = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"];
 const assets = Promise.all([
-  font("ArchivoCondensed-Black.ttf"),
+  font("Archivo-Wide-SemiBold.ttf"),
   font("Archivo-SemiBold.ttf"),
   Promise.all(PIECES.map(async (p) => [p, `data:image/svg+xml;base64,${(await readFile(join(ROOT, "public/pieces", `${p}.svg`))).toString("base64")}`] as const)),
 ]).then(([display, text, pieces]) => ({ display, text, pieces: Object.fromEntries(pieces) as Record<string, string> }));
 
-const BG = "#0c110f";
-const SLAB = "#151c19";
+// The site's dark theme (src/app/globals.css): the page, its hairlines, text and quiet text.
+const BG = "#070a09";
+const LINE = "#1f2925";
 const BONE = "#f1ede2";
-const DIM = "#8f978f";
+const DIM = "#8b928c";
 const BRAND = "#ff7629";
 const SQ_L = "#eae6d6";
 const SQ_D = "#5e8a6f";
@@ -98,13 +99,13 @@ function Player({ s, color }: { s: ShareSummary; color: Color }) {
   const elo = color === "w" ? s.whiteElo : s.blackElo;
   const acc = s.accuracy[color];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 18px", background: SLAB, borderRadius: 10 }}>
-      <div style={{ width: 20, height: 20, borderRadius: 4, background: color === "w" ? BONE : "#2a332e", border: `2px solid ${color === "w" ? BONE : DIM}` }} />
-      <div style={{ display: "flex", flex: 1, alignItems: "baseline", gap: 10, fontSize: 28, color: BONE, overflow: "hidden" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: `1px solid ${LINE}` }}>
+      <div style={{ width: 18, height: 18, borderRadius: 4, background: color === "w" ? BONE : "#000", border: `2px solid ${color === "w" ? BONE : DIM}` }} />
+      <div style={{ display: "flex", flex: 1, alignItems: "baseline", gap: 10, fontSize: 27, color: BONE, overflow: "hidden" }}>
         <span style={{ maxWidth: 300, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{name}</span>
-        {elo && <span style={{ fontSize: 22, color: DIM }}>{elo}</span>}
+        {elo && <span style={{ fontSize: 21, color: DIM }}>{elo}</span>}
       </div>
-      <span style={{ fontFamily: "Display", fontSize: 40, color: BONE }}>{acc != null ? acc.toFixed(1) : "–"}</span>
+      <span style={{ fontFamily: "Display", fontSize: 36, letterSpacing: -1.2, color: BONE }}>{acc != null ? acc.toFixed(1) : "–"}</span>
     </div>
   );
 }
@@ -120,7 +121,7 @@ export async function reviewCard(s: ShareSummary): Promise<ImageResponse> {
       <div style={{ display: "flex", width: "100%", height: "100%", background: BG, padding: 48, gap: 48, fontFamily: "Text", color: BONE }}>
         <Board s={s} pieces={pieces} />
         <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", fontFamily: "Display", fontSize: 40, letterSpacing: -0.5 }}>
+          <div style={{ display: "flex", fontFamily: "Display", fontSize: 34, letterSpacing: -1.4 }}>
             <span>what’sthis</span>
             <span style={{ color: BRAND }}>position</span>
           </div>
@@ -129,7 +130,7 @@ export async function reviewCard(s: ShareSummary): Promise<ImageResponse> {
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
                   <Badge cls={s.moment.cls} size={62} />
-                  <span style={{ fontFamily: "Display", fontSize: 92, lineHeight: 1, letterSpacing: -1 }}>{s.moment.name}</span>
+                  <span style={{ fontFamily: "Display", fontSize: 84, lineHeight: 1, letterSpacing: -3.6 }}>{s.moment.name}</span>
                 </div>
                 <span style={{ fontSize: 30, color: CLASS_INFO[s.moment.cls].color }}>
                   {`${CLASS_INFO[s.moment.cls].label} move by ${me}`}
@@ -137,16 +138,16 @@ export async function reviewCard(s: ShareSummary): Promise<ImageResponse> {
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span style={{ fontFamily: "Display", fontSize: 92, lineHeight: 1 }}>{acc != null ? acc.toFixed(1) : "Reviewed"}</span>
+                <span style={{ fontFamily: "Display", fontSize: 84, lineHeight: 1, letterSpacing: -3.6 }}>{acc != null ? acc.toFixed(1) : "Reviewed"}</span>
                 <span style={{ fontSize: 30, color: DIM }}>{acc != null ? `accuracy for ${me}` : "every move explained"}</span>
               </div>
             )}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: "auto" }}>
             <Player s={s} color="w" />
             <Player s={s} color="b" />
             {mine.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px", marginTop: 6, fontSize: 24, color: DIM }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px", paddingTop: 14, borderTop: `1px solid ${LINE}`, fontSize: 23, color: DIM }}>
                 {mine.map((c) => (
                   <div key={c} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <Badge cls={c} size={28} />
@@ -164,7 +165,7 @@ export async function reviewCard(s: ShareSummary): Promise<ImageResponse> {
     {
       ...CARD_SIZE,
       fonts: [
-        { name: "Display", data: display, weight: 900, style: "normal" },
+        { name: "Display", data: display, weight: 600, style: "normal" },
         { name: "Text", data: text, weight: 600, style: "normal" },
       ],
       headers: { "Cache-Control": "public, max-age=86400, s-maxage=31536000, immutable" },

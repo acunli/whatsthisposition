@@ -12,11 +12,23 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const db = usageStore();
-  if (!db) return NextResponse.json({ games: null }, { headers: { "Cache-Control": "no-store" } });
+  if (!db) return NextResponse.json({ games: await liveTotal() }, { headers: { "Cache-Control": "no-store" } });
   try {
     const games = await readReviewTotal(db, keyPrefix());
     return NextResponse.json({ games }, { headers: { "Cache-Control": "public, max-age=0, s-maxage=4, stale-while-revalidate=20" } });
   } catch {
     return NextResponse.json({ games: null }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+/** On a dev server without the database's keys, the live site's total, so the home page shows it. */
+async function liveTotal(): Promise<number | null> {
+  if (process.env.NODE_ENV !== "development") return null;
+  try {
+    const r = await fetch("https://whatsthisposition.com/api/reviewed", { signal: AbortSignal.timeout(3000) });
+    const j = (await r.json()) as { games?: unknown };
+    return typeof j.games === "number" ? j.games : null;
+  } catch {
+    return null;
   }
 }

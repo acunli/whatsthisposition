@@ -8,6 +8,7 @@ import { ClassSprite } from "@/components/review/ClassIcon";
 import { SITE_NAME, SITE_URL } from "@/lib/brand";
 import { gameTitle } from "@/lib/content/text";
 import { allGames } from "@/lib/server/content";
+import { OG_IMAGE } from "@/lib/seo";
 
 const TITLE = "Top players' games, reviewed move by move";
 const DESCRIPTION =
@@ -17,8 +18,8 @@ export const metadata: Metadata = {
   title: { absolute: `${TITLE} · ${SITE_NAME}` },
   description: DESCRIPTION,
   alternates: { canonical: "/games" },
-  openGraph: { type: "website", url: "/games", siteName: SITE_NAME, title: TITLE, description: DESCRIPTION, locale: "en_US", images: [{ url: "/og.png", width: 1200, height: 630 }] },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/og.png"] },
+  openGraph: { type: "website", url: "/games", siteName: SITE_NAME, title: TITLE, description: DESCRIPTION, locale: "en_US", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
 /** Every reviewed game (src/lib/content), newest first. */

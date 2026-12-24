@@ -20,6 +20,7 @@ import { showPageChange } from "./PageVeil";
 import { SiteCredit, SiteFooter, SupportButton } from "./SiteLinks";
 import { ThemeToggle } from "./ThemeToggle";
 import { Home, type HomeVariant } from "./home/Home";
+import type { PreviewGame } from "@/lib/content/preview";
 import { SetupView } from "./setup/SetupView";
 import { AnalysisView } from "./analysis/AnalysisView";
 import { ReviewView } from "./review/ReviewView";
@@ -69,7 +70,7 @@ function linkedPosition(): PositionSetup | null {
  * shows the same game again (kept in the tab, `lib/review/kept.ts`). A position deep-analysed from
  * the review adds ?fen= to the review's address; Back returns to the review.
  */
-export function Studio({ variant, children, shared: given }: { variant?: HomeVariant; children?: ReactNode; shared?: SharedGame }) {
+export function Studio({ variant, children, shared: given, preview }: { variant?: HomeVariant; children?: ReactNode; shared?: SharedGame; preview?: PreviewGame | null }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("home");
   const [setup, setSetup] = useState<PositionSetup>(() => setupFromFen(START_FEN));
@@ -375,6 +376,7 @@ export function Studio({ variant, children, shared: given }: { variant?: HomeVar
           }}
           onSample={(f) => analyze(setupFromFen(f), undefined, "sample")}
           variant={variant}
+          preview={preview}
         >
           {children}
         </Home>

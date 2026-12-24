@@ -8,23 +8,26 @@
      gold   strengths · opportunities · the engine's move
      sky    White's influence        violet  Black's influence
      lime   ideas the engine hasn't confirmed
-   Type: Archivo throughout. Condensed and heavy for display, normal width for
+   Type: Archivo throughout. Wide and tightly set for display, normal width for
    everything else; a system monospace only for FEN and PGN text.
    ===================================================================== */
 
 :root {
-  --night: #0c110f;
-  --night-2: #101613;
-  --slab: #141b18;
-  --slab-2: #1a221e;
-  --slab-3: #222c27;
-  --line: #26302b;
-  --line-2: #36423c;
+  --night: #070a09;
+  --night-rgb: 7 10 9;
+  --night-2: #0b0f0d;
+  --slab: #101513;
+  --slab-2: #161d1a;
+  --slab-3: #1d2622;
+  --line: #1f2925;
+  --line-2: #303b36;
   --bone: #f1ede2;
-  --bone-2: #c9c5b8;
-  --dim: #8f978f;
-  --dim-2: #606963;
+  --bone-2: #c6c3b8;
+  --dim: #8b928c;
+  --dim-2: #5d665f;
   --sage: #7fa58c;
+  /* The text colour as RGB, for hairlines and washes over the page. */
+  --wash: 255 255 255;
 
   --sq-l: #eae6d6;
   --sq-d: #5e8a6f;
@@ -69,22 +72,24 @@
   color-scheme: dark;
 }
 
-/* The light theme is the default; the dark one is only for visitors who pick it (data-theme="dark"
+/* The dark theme is the default; the light one is only for visitors who pick it (data-theme="light"
    on <html>, set before the first paint by the script in layout.tsx). Tones are deeper so they read
    as text on a light page; boards keep the vivid ones (below). */
-:root:not([data-theme="dark"]) {
-  --night: #f2f4f1;
-  --night-2: #f8faf8;
+:root[data-theme="light"] {
+  --night: #f1f1ed;
+  --night-rgb: 241 241 237;
+  --night-2: #f7f7f4;
   --slab: #ffffff;
-  --slab-2: #edf1ee;
-  --slab-3: #e2e8e3;
-  --line: #dce3de;
-  --line-2: #c6d0c9;
-  --bone: #101613;
-  --bone-2: #39443d;
-  --dim: #5c6760;
-  --dim-2: #89938c;
+  --slab-2: #eaebe6;
+  --slab-3: #dfe1db;
+  --line: #dddfd8;
+  --line-2: #c8cbc3;
+  --bone: #0b0e0d;
+  --bone-2: #343a37;
+  --dim: #5f6662;
+  --dim-2: #8c928e;
   --sage: #4b7a5c;
+  --wash: 11 14 13;
   --brand: 234 90 16;
   --red: 212 38 30;
   --gold: 163 106 0;
@@ -1055,9 +1060,9 @@ textarea.input {
   justify-content: space-between;
   gap: 16px;
   padding: 12px clamp(16px, 3vw, 36px);
-  background: color-mix(in srgb, var(--night) 92%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--line);
+  background: rgb(var(--night-rgb) / 0.86);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid rgb(var(--wash) / 0.07);
 }
 
 .topbar-brand {
@@ -1104,21 +1109,22 @@ textarea.input {
   align-items: center;
   gap: 7px;
   height: 36px;
-  padding: 0 14px 0 11px;
-  border-radius: 10px;
-  border: 1px solid #000000;
-  background: #ffdd00;
-  color: #000000;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 14.5px;
+  padding: 0 12px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--bone);
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition: box-shadow 0.15s, transform 0.15s var(--ease-out);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s var(--ease-out);
 }
 
 .bmc:hover {
-  box-shadow: 0 0 0 3px rgb(255 221 0 / 0.28);
+  border-color: rgb(var(--brand) / 0.6);
+  background: rgb(var(--brand) / 0.08);
 }
 
 .bmc:active {
@@ -1126,7 +1132,7 @@ textarea.input {
 }
 
 .bmc-emoji {
-  font-size: 17px;
+  font-size: 14px;
 }
 
 .footer {
@@ -2179,12 +2185,12 @@ textarea.input {
   top: clamp(20px, 6vh, 64px);
   left: clamp(16px, 5vw, 64px);
   font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  font-size: clamp(40px, 6.4vw, 88px);
-  line-height: 0.88;
-  letter-spacing: -0.01em;
+  font-weight: 640;
+  font-stretch: 112%;
+  font-variation-settings: "wdth" 112;
+  font-size: clamp(34px, 5vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
 }
 
 .scan-title span {
@@ -3731,12 +3737,12 @@ textarea.input {
 
 .prose h1 {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  font-size: clamp(48px, 7vw, 84px);
-  letter-spacing: -0.01em;
-  line-height: 0.9;
+  font-weight: 640;
+  font-stretch: 112%;
+  font-variation-settings: "wdth" 112;
+  font-size: clamp(38px, 5vw, 64px);
+  letter-spacing: -0.045em;
+  line-height: 0.98;
   margin: 0 0 28px;
 }
 
@@ -3777,17 +3783,9 @@ textarea.input {
   .arena {
     grid-template-columns: minmax(0, 1fr) minmax(360px, 430px);
   }
-
-  .concepts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 960px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .setup {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3871,10 +3869,6 @@ textarea.input {
 
   .key {
     white-space: normal;
-  }
-
-  .concepts {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .ledger,
@@ -4359,29 +4353,21 @@ em {
   }
 }
 
-/* Display type: Archivo condensed and heavy, set tight. */
-.h-hero,
+/* Display type: Archivo wide and semibold, set tight (as the landing pages' headings). */
 .h-section {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  letter-spacing: -0.01em;
+  font-weight: 640;
+  font-stretch: 112%;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 
-.h-hero {
-  font-size: clamp(56px, 8.4vw, 138px);
-  line-height: 0.86;
-  margin: 0;
-  max-width: 7.5em;
-}
-
 .h-section {
-  font-size: clamp(34px, 3.9vw, 56px);
-  line-height: 0.95;
+  font-size: clamp(30px, 3.3vw, 48px);
+  line-height: 1;
   margin: 0;
-  max-width: 14em;
+  max-width: 15em;
 }
 
 .page-title {
@@ -4465,130 +4451,6 @@ em {
   font-weight: 500;
 }
 
-/* Hero: centred. The knight (the logo in 3D), the wordmark, what to bring, the import box. */
-.hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  justify-items: center;
-  min-height: calc(100svh - 61px);
-  padding: 0 clamp(16px, 4vw, 56px) clamp(56px, 8vh, 96px);
-  border-bottom: 1px solid var(--line);
-  overflow: hidden;
-}
-
-/* A faint glow behind the knight, in the brand's orange. */
-.hero::before {
-  content: "";
-  position: absolute;
-  z-index: -2;
-  left: 50%;
-  top: 0;
-  width: min(1100px, 140vw);
-  height: 620px;
-  transform: translateX(-50%);
-  background: radial-gradient(closest-side, rgb(var(--brand) / 0.13), transparent 72%);
-  pointer-events: none;
-}
-
-.hero-drop .hero-box {
-  border-color: rgb(var(--brand));
-}
-
-.knight-stage {
-  position: relative;
-  z-index: -1;
-  width: min(1200px, 100vw);
-  height: clamp(200px, 30vh, 330px);
-  margin-bottom: -10px;
-  animation: fade-in 1s ease both;
-  /* The board fades out before the canvas's edges, so they never show. */
-  -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%), linear-gradient(to right, transparent 2%, #000 24%, #000 76%, transparent 98%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to bottom, #000 84%, transparent 100%), linear-gradient(to right, transparent 2%, #000 24%, #000 76%, transparent 98%);
-  mask-composite: intersect;
-}
-
-.knight-canvas {
-  position: absolute !important;
-  inset: 0;
-  touch-action: pan-y;
-  cursor: grab;
-}
-
-.knight-canvas:active {
-  cursor: grabbing;
-}
-
-.knight-flat {
-  display: grid;
-  place-items: center;
-  height: 100%;
-}
-
-.hero-content {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  width: 100%;
-  max-width: 760px;
-}
-
-.hero-brand {
-  margin: 0;
-}
-
-.hero .hero-word {
-  display: inline-block;
-  font-size: clamp(34px, 6.2vw, 76px);
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.hero-title {
-  margin: 14px 0 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  font-size: clamp(26px, 2.6vw, 34px);
-  line-height: 1.05;
-  letter-spacing: -0.005em;
-  text-wrap: balance;
-}
-
-.hero-lede {
-  margin: 12px 0 26px;
-  max-width: 40em;
-  font-size: clamp(15.5px, 1.2vw, 17px);
-  line-height: 1.55;
-  color: var(--bone-2);
-  text-wrap: pretty;
-}
-
-/* The import box: the one panel on the page that asks for something. */
-.hero-box {
-  width: 100%;
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  text-align: left;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--slab) 88%, transparent);
-  border: 1px solid var(--line-2);
-  box-shadow: 0 1px 0 rgb(var(--white-rgb) / 0.04) inset, 0 24px 60px -32px rgb(0 0 0 / 0.55);
-  backdrop-filter: blur(12px);
-  transition: border-color 0.2s;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 22px;
-}
-
 /* Add to Chrome: an outlined button with the extension's puzzle piece in orange. */
 .btn-chrome {
   border-color: var(--line-2);
@@ -4597,94 +4459,6 @@ em {
 
 .btn-chrome .ext-icon {
   stroke: rgb(var(--brand));
-}
-
-.hero-alt {
-  color: var(--bone-2);
-  border-color: transparent;
-}
-
-.hero-alt:hover:not(:disabled) {
-  background: var(--slab-2);
-  color: var(--bone);
-}
-
-.hero-note {
-  margin: 12px 0 0;
-  font-size: 13px;
-  color: var(--dim);
-}
-
-/* Games reviewed so far, by everyone, live: its line is kept while the number loads, then fades
-   in; the dot pulses to say it's live. */
-.hero-count {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  height: 48px;
-  margin: 22px 0 0;
-  line-height: 48px;
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.hero-count-on {
-  opacity: 1;
-}
-
-.hero-count-dot {
-  align-self: center;
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: rgb(var(--brand));
-  animation: hero-live 2s ease-out infinite;
-}
-
-@keyframes hero-live {
-  from {
-    box-shadow: 0 0 0 0 rgb(var(--brand) / 0.5);
-  }
-  to {
-    box-shadow: 0 0 0 9px rgb(var(--brand) / 0);
-  }
-}
-
-.hero-count-label {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--bone-2);
-}
-
-.hero-count-n {
-  display: inline-block;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  font-size: 40px;
-  line-height: 1;
-  text-align: left;
-  color: rgb(var(--brand));
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 480px) {
-  .hero-count-label {
-    font-size: 18px;
-  }
-
-  .hero-count-n {
-    font-size: 34px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-count-dot {
-    animation: none;
-  }
 }
 
 /* The countries the site is used in: one picture of their flags (public/flags/strip-*.svg, drawn
@@ -4762,14 +4536,12 @@ em {
   }
 }
 
-/* The top bar on the home page: its logo and Add to Chrome wait until the hero's have
-   scrolled away, so the first screen shows each once. */
-.topbar-home .topbar-brand,
+/* The top bar on the home page: its Add to Chrome waits until the hero's has scrolled away,
+   so the first screen shows it once. */
 .topbar-home .topbar-ext {
   transition: opacity 0.25s, visibility 0.25s;
 }
 
-.topbar-hero .topbar-brand,
 .topbar-hero .topbar-ext {
   opacity: 0;
   visibility: hidden;
@@ -4835,11 +4607,11 @@ em {
   display: none;
 }
 
-:root:not([data-theme="dark"]) .tt-sun {
+:root[data-theme="light"] .tt-sun {
   display: none;
 }
 
-:root:not([data-theme="dark"]) .tt-moon {
+:root[data-theme="light"] .tt-moon {
   display: block;
 }
 
@@ -4973,149 +4745,6 @@ em {
   padding-top: 3px;
 }
 
-/* Scroll story */
-.story {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: clamp(64px, 9vw, 128px) clamp(16px, 4vw, 56px) 40px;
-}
-
-.story-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: clamp(28px, 5vw, 80px);
-  align-items: start;
-}
-
-.story-board {
-  position: sticky;
-  top: 88px;
-}
-
-.story-board-inner {
-  width: min(100%, calc(100svh - 170px));
-  margin: 0 auto;
-}
-
-.story-progress {
-  display: flex;
-  gap: 6px;
-  margin-top: 14px;
-}
-
-.story-progress span {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--line);
-  transition: background 0.3s;
-}
-
-.story-progress .done {
-  background: var(--dim-2);
-}
-
-.story-progress .on {
-  background: var(--bone-2);
-}
-
-.story-step {
-  min-height: 74svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px 0;
-  opacity: 0.3;
-  transition: opacity 0.5s var(--ease-out);
-}
-
-.story-step-on {
-  opacity: 1;
-}
-
-.story-n {
-  font-size: 14px;
-  font-weight: 700;
-  color: rgb(var(--tc));
-}
-
-.story-step h3 {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-stretch: 74%;
-  font-variation-settings: "wdth" 74;
-  font-size: clamp(32px, 3.2vw, 48px);
-  line-height: 0.95;
-  margin: 0;
-  max-width: 12em;
-}
-
-.story-step ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-}
-
-.story-step li {
-  position: relative;
-  padding: 12px 0 12px 22px;
-  border-top: 1px solid var(--line);
-  font-size: 15.5px;
-  line-height: 1.45;
-  color: var(--bone-2);
-}
-
-.story-step li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 19px;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: rgb(var(--tc));
-}
-
-.story-step li.t-info::before {
-  background: var(--bone-2);
-}
-
-.story-step .btn {
-  align-self: flex-start;
-  margin-top: 8px;
-}
-
-.story-steps {
-  padding-bottom: 20svh;
-}
-
-/* Concept boards */
-.concepts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 40px 24px;
-}
-
-.concept {
-  position: relative;
-}
-
-.concept h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 14px 0 4px;
-  color: rgb(var(--tc));
-}
-
-.concept p {
-  margin: 0;
-  font-size: 14.5px;
-  color: var(--bone-2);
-  max-width: 30em;
-}
-
 /* Closing */
 .closing {
   max-width: 1400px;
@@ -5233,11 +4862,7 @@ a.btn {
   color: rgb(var(--brand));
 }
 
-/* Landing pages (lib/landing.ts): the game import in its own section, and the guide's rows. */
-.game-box {
-  max-width: 760px;
-}
-
+/* Landing pages (lib/landing.ts): the guide's rows. */
 .guide {
   display: grid;
   max-width: 1100px;
@@ -5337,17 +4962,6 @@ a.btn {
 
 /* Extensions can't be added on a phone: the section says so, the other buttons step aside
    (the top bar's goes with .navlink-wide). */
-@media (max-width: 760px) {
-  .closing-ext {
-    display: none;
-  }
-}
-
-@media (max-width: 1100px) {
-  .concepts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 @media (max-width: 960px) {
   .section-head {
@@ -5357,46 +4971,11 @@ a.btn {
   .legend {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .story-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .story-board {
-    top: 64px;
-    z-index: 5;
-    background: var(--night);
-    padding-bottom: 10px;
-  }
-
-  /* Text scrolling up under the pinned board fades out instead of being cut off. */
-  .story-board::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    height: 28px;
-    background: linear-gradient(var(--night), transparent);
-    pointer-events: none;
-  }
-
-  .story-board-inner {
-    width: min(100%, 360px);
-  }
-
-  .story-step {
-    min-height: 60svh;
-  }
 }
 
 @media (max-width: 560px) {
   .logo-word {
     font-size: 17px;
-  }
-
-  .hero-box {
-    padding: 12px;
   }
 
   .dock-fen {
@@ -5412,22 +4991,8 @@ a.btn {
     padding-top: 0;
   }
 
-  .concepts {
-    gap: 32px 14px;
-  }
-
-  .concept p {
-    font-size: 13.5px;
-  }
-
   .closing-actions .btn-xl {
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .story-step {
-    opacity: 1;
   }
 }
 
@@ -7795,10 +7360,6 @@ a.btn {
     position: static;
   }
 
-  .story-board {
-    top: 8px;
-  }
-
   .board-wrap,
   .board-bar,
   .lower-third,
@@ -8341,7 +7902,7 @@ a.btn {
   --acc-hue: #e8661c;
 }
 
-:root:not([data-theme="dark"]) .acc-tool {
+:root[data-theme="light"] .acc-tool {
   --acc-hue: #ea5a10;
 }
 
@@ -8525,5 +8086,1206 @@ a.btn {
 @media (max-width: 520px) {
   .acc-fields {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* =====================================================================
+   Home and landing pages (2026-12-18). A left-aligned hero beside a real
+   review, then short sections of the same width: one column of type at a
+   normal width and moderate size, the product shown rather than described.
+   `.lp` wraps the whole page, so the sections the landing pages pass in
+   (.section, .h-section, the guide, the questions) take the same look.
+   ===================================================================== */
+.lp {
+  --lp-w: 1200px;
+  --lp-pad: clamp(20px, 4vw, 48px);
+  --lp-gap: clamp(32px, 4.5vw, 64px);
+  /* The stage's colour is the page's: keep in step with STAGE in HeroStage.tsx. */
+  --stage: var(--night);
+  background: var(--stage);
+}
+
+.lp-hero,
+.lp-sec,
+.lp-proof-in,
+.lp-replay,
+.lp .section {
+  width: 100%;
+  max-width: calc(var(--lp-w) + 2 * var(--lp-pad));
+  margin: 0 auto;
+  padding-left: var(--lp-pad);
+  padding-right: var(--lp-pad);
+}
+
+.lp-h1,
+.lp-h2,
+.lp .h-section {
+  font-family: var(--font-display);
+  margin: 0;
+  max-width: none;
+  text-wrap: balance;
+  color: var(--bone);
+}
+
+.lp-h1 {
+  font-size: clamp(42px, 5.4vw, 84px);
+  font-weight: 640;
+  font-variation-settings: "wdth" 112;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+/* The landing pages' headings are whole search phrases: a size that keeps them to three lines. */
+.lp-h1-long {
+  font-size: clamp(32px, 3.6vw, 54px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.lp-h2,
+.lp .h-section {
+  font-size: clamp(28px, 2.9vw, 42px);
+  font-weight: 640;
+  font-variation-settings: "wdth" 108;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+
+.lp-lede,
+.lp .section-lede {
+  margin: 12px 0 0;
+  max-width: 36em;
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--bone-2);
+  text-wrap: pretty;
+}
+
+.lp-lede a {
+  color: var(--bone);
+  text-decoration-color: rgb(var(--brand));
+  text-underline-offset: 3px;
+}
+
+.lp-lede a:hover {
+  color: rgb(var(--brand));
+}
+
+/* The stage: a 3D marble set in a dark room (HeroStage.tsx). The view stays pinned while the
+   hero scrolls off it, so the camera can pull back to the whole board and replay a game; the
+   replay's heading scrolls over it, then the page carries on. */
+.lp-stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.lp-stage-3d {
+  height: calc(100svh + 150svh);
+}
+
+.lp-view {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+
+.lp-view-on {
+  opacity: 1;
+}
+
+.lp-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The top bar floats over the stage, fading into it. */
+:root:has(.lp) .topbar-home {
+  margin-bottom: -65px;
+  background: linear-gradient(to bottom, rgb(var(--night-rgb) / 0.92), rgb(var(--night-rgb) / 0));
+  backdrop-filter: none;
+  /* No border at all: a transparent one would show the gradient repeated under it, as a line. */
+  border-bottom: 0;
+}
+
+:root:has(.lp-stage-past) .topbar-home {
+  background: rgb(var(--night-rgb) / 0.88);
+  backdrop-filter: blur(10px);
+}
+
+/* The hero's text stays readable over the room: a shade on its side, gone as the camera pulls back. */
+.lp-view::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to right, rgb(var(--night-rgb) / 0.78), rgb(var(--night-rgb) / 0.35) 38%, transparent 58%);
+  opacity: calc(1 - var(--p, 0) * 1.6);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .lp-view::before {
+    background: linear-gradient(to top, rgb(var(--night-rgb) / 0.92), rgb(var(--night-rgb) / 0.6) 45%, transparent 68%);
+  }
+}
+
+/* The room's edges fall into the dark, and the stage into the page below it. */
+.lp-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, transparent 70%, var(--stage)),
+    radial-gradient(130% 100% at 58% 42%, transparent 50%, rgb(0 0 0 / var(--vignette, 0.6)));
+}
+
+:root[data-theme="light"] .lp-view::after {
+  --vignette: 0.1;
+}
+
+.lp-badge {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.lp-badge svg {
+  display: block;
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 8px 20px rgb(0 0 0 / 0.65));
+}
+
+.lp-sub {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: clamp(32px, 8vh, 72px);
+  width: min(700px, calc(100% - 40px));
+  margin: 0;
+  transform: translate(-50%, 10px);
+  text-align: center;
+  font-size: clamp(16px, 1.35vw, 20px);
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--bone);
+  text-shadow: 0 2px 14px rgb(var(--night-rgb) / 0.9);
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 0.5s ease, transform 0.5s var(--ease-out);
+}
+
+@media (min-aspect-ratio: 135/100) {
+  .lp-sub {
+    left: 63%;
+  }
+}
+
+.lp-sub-on {
+  opacity: calc(1 - var(--out, 0));
+  transform: translate(-50%, 0);
+}
+
+.lp-badge svg {
+  opacity: calc(1 - var(--out, 0));
+}
+
+/* Hero: the line, the box, beside the knight (above it on a phone). */
+.lp-hero {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  min-height: max(100svh, 600px);
+  padding-top: 72px;
+  padding-bottom: 48px;
+}
+
+.lp-stage-3d .lp-hero {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.lp-hero-copy {
+  width: 100%;
+  max-width: 540px;
+}
+
+/* Over the stage the hero's text fades as the camera moves off, before it reaches the top bar. */
+.lp-stage-3d .lp-hero-copy {
+  opacity: clamp(0, calc(1.36 - var(--p, 0) * 3), 1);
+}
+
+.lp-hero-lede {
+  margin: 20px 0 32px;
+  max-width: 30em;
+  font-size: clamp(16px, 1.25vw, 18.5px);
+  line-height: 1.5;
+  color: var(--bone-2);
+  text-wrap: pretty;
+}
+
+.lp-box {
+  display: grid;
+  gap: 12px;
+  transition: border-color 0.2s;
+}
+
+.lp-hero .gimport-tabs {
+  background: rgb(var(--wash) / 0.04);
+}
+
+.lp-hero .input {
+  height: 52px;
+  font-size: 16px;
+  background: rgb(var(--night-rgb) / 0.72);
+  border-color: rgb(var(--wash) / 0.14);
+}
+
+.lp-hero .input:focus {
+  border-color: rgb(var(--brand));
+}
+
+.lp-hero .dock-fen .btn-primary {
+  height: 52px;
+  padding: 0 22px;
+  font-size: 15px;
+  background: rgb(var(--brand));
+  border-color: rgb(var(--brand));
+  color: var(--on-bright);
+}
+
+/* Neutral until there's something to look up, then the page's one orange button. */
+.lp-hero .dock-fen .btn-primary:disabled {
+  background: rgb(var(--wash) / 0.07);
+  border-color: rgb(var(--wash) / 0.1);
+  color: var(--bone-2);
+  opacity: 1;
+}
+
+.lp-hero-drop .lp-box {
+  outline: 2px dashed rgb(var(--brand));
+  outline-offset: 10px;
+  border-radius: 14px;
+}
+
+.lp-hero-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.lp-hero-more .btn {
+  padding: 9px 14px;
+  font-size: 14px;
+}
+
+.lp-hero-more .btn-chrome {
+  background: transparent;
+  border-color: rgb(var(--wash) / 0.16);
+}
+
+.lp-alt {
+  color: var(--bone-2);
+  border-color: transparent;
+}
+
+.lp-alt:hover:not(:disabled) {
+  background: rgb(var(--wash) / 0.06);
+  color: var(--bone);
+}
+
+/* The replay's heading: scrolls in over the pinned board, then stays beside it. */
+.lp-replay {
+  position: absolute;
+  z-index: 1;
+  top: 100svh;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding-top: 28svh;
+  pointer-events: none;
+}
+
+.lp-replay-in {
+  position: sticky;
+  top: calc(50svh - 190px);
+  max-width: 420px;
+  pointer-events: auto;
+}
+
+.lp-replay-game {
+  margin: 22px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.lp-replay-game a {
+  color: var(--bone-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--brand));
+  text-underline-offset: 3px;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .lp-hero {
+    align-content: end;
+    padding-bottom: clamp(32px, 6svh, 56px);
+  }
+}
+
+/* Not wide enough for the replay's heading beside the board: it goes above it, cut to the scale. */
+@media (max-aspect-ratio: 135/100) {
+  .lp-replay {
+    padding-top: 12svh;
+  }
+
+  .lp-replay-in {
+    top: 84px;
+  }
+
+  /* Room for the board under it: the scale and nothing else. */
+  .lp-replay .lscale-others,
+  .lp-replay .lscale-how,
+  .lp-replay .lscale-axis,
+  .lp-replay-game {
+    display: none;
+  }
+
+  .lp-replay .lscale {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .lscale-name {
+    visibility: hidden;
+  }
+
+  .lscale-on .lscale-name {
+    visibility: visible;
+  }
+
+  .lp-replay .lp-h2 {
+    font-size: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-view {
+    transition: none;
+  }
+}
+
+/* Inside a hero or a column, the single-position inputs stack. */
+.lp-box .position-grid,
+.lp-split-copy .position-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.lp-split-copy .position-grid {
+  margin-top: 24px;
+}
+
+/* The review preview: a game's key moments on a board, as the review shows them. */
+.rp {
+  margin: 0;
+  display: grid;
+  border-radius: 14px;
+  background: var(--slab);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 1px 2px rgb(16 22 19 / 0.05), 0 18px 40px -24px rgb(16 22 19 / 0.28);
+  overflow: hidden;
+}
+
+.rp-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rp-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+.rp-player:last-child {
+  flex-direction: row-reverse;
+}
+
+.rp-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+.rp-swatch-w {
+  background: var(--ivory);
+}
+
+.rp-swatch-b {
+  background: var(--ebony);
+}
+
+.rp-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.rp-elo {
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.rp-acc {
+  flex: none;
+  margin-left: auto;
+  min-width: 52px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rp-player:last-child .rp-acc {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.rp-player:first-child .rp-acc {
+  margin-right: 6px;
+}
+
+.rp-player:last-child .rp-acc {
+  margin-left: 6px;
+}
+
+.rp-player:first-child .rp-acc {
+  background: var(--ivory);
+  color: var(--ebony);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.rp-player:last-child .rp-acc {
+  background: var(--ebony);
+  color: var(--ivory);
+}
+
+
+.rp-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+}
+
+.rp-board {
+  padding: 12px;
+  border-right: 1px solid var(--line);
+}
+
+.rp-side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+
+.rp-now {
+  padding: 18px 18px 14px;
+  animation: rp-in 0.45s var(--ease-out) both;
+}
+
+@keyframes rp-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-now {
+    animation: none;
+  }
+}
+
+.rp-cls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--cls) var(--tint), var(--bone));
+}
+
+.rp-cls b {
+  color: var(--bone);
+  font-weight: 700;
+}
+
+.rp-headline {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.rp-open {
+  margin: 6px 10px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.rp-open:hover {
+  color: rgb(var(--brand));
+}
+
+
+
+
+.rp-moments {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.rp-moment {
+  display: grid;
+  grid-template-columns: 18px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.rp-moment:hover {
+  background: var(--slab-2);
+}
+
+.rp-moment-on,
+.rp-moment-on:hover {
+  background: var(--slab-3);
+}
+
+.rp-moment-name {
+  font-weight: 600;
+}
+
+.rp-moment-cls {
+  color: var(--dim);
+  text-align: right;
+}
+
+/* White's winning chances: White's area on Black's colour, as on the review's graph. */
+.rp-curve {
+  position: relative;
+  height: 56px;
+  background: #2b302d;
+  border-top: 1px solid var(--line);
+}
+
+/* Inset, so the first and last moves' dots aren't cut off at the edges. */
+.rp-curve-in {
+  position: absolute;
+  inset: 7px 9px;
+}
+
+.rp-curve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rp-curve-w {
+  fill: var(--ivory);
+}
+
+.rp-curve-mid {
+  stroke: rgb(128 128 128 / 0.45);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-curve-at {
+  stroke: rgb(var(--v-brand));
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--cls);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease-out);
+}
+
+.rp-dot:hover,
+.rp-dot-on {
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
+
+
+
+/* Proof: the live count and the countries, in one band under the hero. */
+.lp-proof {
+  position: relative;
+}
+
+.lp-proof-in {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 28px;
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.lp-proof .flags {
+  display: contents;
+  --flag-h: 20px;
+}
+
+.lp-proof .flags-note {
+  padding: 0;
+  text-align: left;
+  font-size: 14px;
+}
+
+.lp-proof .flags-rail {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+
+.lp-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  height: 28px;
+  font-size: 14px;
+  color: var(--dim);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.lp-count-on {
+  opacity: 1;
+}
+
+.lp-hero .lp-count {
+  margin-top: 26px;
+}
+
+.lp-count-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--brand));
+  animation: hero-live 2s ease-out infinite;
+}
+
+@keyframes hero-live {
+  from {
+    box-shadow: 0 0 0 0 rgb(var(--brand) / 0.5);
+  }
+  to {
+    box-shadow: 0 0 0 7px rgb(var(--brand) / 0);
+  }
+}
+
+.lp-count-n {
+  display: inline-block;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--bone);
+  text-align: right;
+}
+
+.lp-count-label {
+  color: var(--bone-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-count-dot {
+    animation: none;
+  }
+}
+
+/* Sections */
+.lp-sec,
+.lp .section {
+  padding-top: clamp(64px, 8vw, 104px);
+  padding-bottom: 0;
+}
+
+.lp-head,
+.lp .section-head {
+  display: block;
+  margin-bottom: clamp(24px, 3vw, 36px);
+}
+
+.lp-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--lp-gap);
+  align-items: start;
+}
+
+.lp-split-copy {
+  min-width: 0;
+}
+
+.lp-split-copy .lp-box {
+  margin-top: 24px;
+}
+
+/* The labels' legend: a scale of winning chances given away, then the labels that measure something
+   else. Beside the replay, the label on the board lights up and the rest step back. */
+.lscale {
+  margin: 28px 0 0;
+}
+
+.lscale-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lscale-row li,
+.lscale-others li {
+  transition: opacity 0.35s ease, transform 0.35s var(--ease-out);
+}
+
+.lscale-row li {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.lscale-row .cls-icon {
+  transition: transform 0.35s var(--ease-out);
+}
+
+.lscale-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--cls) var(--tint), var(--bone));
+  white-space: nowrap;
+}
+
+.lscale-bar {
+  width: 100%;
+  height: 5px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--cls);
+}
+
+.lscale-row li:first-child .lscale-bar {
+  border-radius: 5px 2px 2px 5px;
+}
+
+.lscale-row li:last-child .lscale-bar {
+  border-radius: 2px 5px 5px 2px;
+}
+
+/* A threshold, under the boundary it marks. */
+.lscale-edge {
+  position: absolute;
+  right: -1px;
+  bottom: -20px;
+  transform: translateX(50%);
+  font-size: 11.5px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.lscale-axis {
+  margin-top: 26px;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+
+.lscale-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid rgb(var(--wash) / 0.08);
+}
+
+.lscale-others li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--cls) var(--tint), var(--bone));
+}
+
+.lscale-live li:not(.lscale-on) {
+  opacity: 0.32;
+}
+
+/* A label the board can show: pointing at it plays its move. */
+.lscale-pick {
+  display: inherit;
+  justify-items: inherit;
+  align-items: inherit;
+  gap: inherit;
+  width: 100%;
+  margin: -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lscale-row .lscale-pick {
+  width: calc(100% + 8px);
+}
+
+.lscale-pick:focus-visible {
+  outline: 2px solid var(--cls);
+  outline-offset: 0;
+}
+
+.lscale-live li:has(.lscale-pick:hover) {
+  opacity: 1;
+}
+
+.lscale-on .cls-icon {
+  transform: scale(1.3);
+}
+
+.lscale-how {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--bone-2);
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--wash) / 0.25);
+  text-underline-offset: 3px;
+}
+
+.lscale-how:hover {
+  color: var(--bone);
+  text-decoration-color: rgb(var(--brand));
+}
+
+/* The extension: steps and the button beside its card. */
+.lp .ext-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--lp-gap);
+  align-items: center;
+}
+
+.lp .ext-copy .section-lede {
+  margin-top: 12px;
+}
+
+.lp .ext-steps {
+  margin: 24px 0 26px;
+  gap: 10px;
+}
+
+.lp .ext-steps li {
+  font-size: 15px;
+}
+
+.lp .ext-actions .btn-xl {
+  padding: 12px 18px;
+  font-size: 15px;
+}
+
+/* The card is tall: its top (players, accuracy, the first labels) is enough, fading out below. */
+.lp .ext-shot {
+  margin: 0;
+  max-height: 430px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+
+.lp .ext-shot::before {
+  display: none;
+}
+
+.lp .ext-shot img {
+  display: block;
+  width: 280px;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+/* Home's single position: the heading beside the inputs. */
+.lp-position {
+  align-items: center;
+}
+
+.lp .drop-icon {
+  background: rgb(var(--wash) / 0.07);
+  color: var(--bone);
+}
+
+.lp .drop {
+  background: transparent;
+  border-color: rgb(var(--wash) / 0.16);
+}
+
+.lp .drop:hover,
+.lp .drop-on {
+  border-color: rgb(var(--brand));
+  background: rgb(var(--brand) / 0.06);
+}
+
+.lp-position .position-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* The single position: one reading of a board at a time. */
+.pp {
+  margin: 0;
+  display: grid;
+  gap: 0;
+  border-radius: 14px;
+  background: var(--slab);
+  border: 1px solid var(--line-2);
+  overflow: hidden;
+}
+
+.pp-tabs {
+  margin: 10px 10px 0;
+}
+
+.pp-tabs .tab {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.pp-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px;
+}
+
+.pp-side {
+  display: grid;
+  align-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pp-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 4px 0 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--bone-2);
+}
+
+.pp-lines li {
+  position: relative;
+  padding-left: 14px;
+}
+
+.pp-lines li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: rgb(var(--tone, var(--sky)));
+}
+
+.pp-lines .t-danger {
+  --tone: var(--red);
+}
+
+.pp-lines .t-opportunity {
+  --tone: var(--gold);
+}
+
+.pp-lines .t-idea {
+  --tone: var(--lime);
+}
+
+.pp-lines .t-info {
+  --tone: var(--sky);
+}
+
+.pp-try {
+  justify-self: start;
+}
+
+/* Questions: the heading beside the list. */
+.lp .faq {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: 24px var(--lp-gap);
+  align-items: start;
+}
+
+.lp .faq-list {
+  max-width: none;
+}
+
+/* The last word: a panel with the one button. */
+.lp-close {
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  padding: clamp(24px, 5vw, 64px) 0 0;
+  text-align: center;
+}
+
+.lp-close .lp-h2 {
+  font-size: clamp(32px, 4.4vw, 64px);
+  letter-spacing: -0.045em;
+}
+
+.lp-close .btn {
+  background: rgb(var(--brand));
+  border-color: rgb(var(--brand));
+  color: var(--on-bright);
+}
+
+.lp > :last-child {
+  padding-bottom: clamp(64px, 8vw, 104px);
+}
+
+/* Landing pages' guides: the same width as everything else. */
+.lp .guide {
+  max-width: none;
+}
+
+@media (max-width: 1080px) {
+  .lp-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-split-copy {
+    max-width: 640px;
+  }
+
+  .lp .faq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .lp-proof-in {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .lp-proof .flags-rail {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .lp .ext-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Extensions can't be added on a phone: the hero's button steps aside (the section below says so). */
+@media (max-width: 760px) {
+  .lp-hero-more .btn-chrome {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-hero-lede {
+    font-size: 16px;
+  }
+
+  .rp-main,
+  .pp-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp-board {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .lp-proof-in {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .lp .ext-shot img {
+    width: min(260px, 100%);
+  }
+
+  .lp-close .btn {
+    width: 100%;
   }
 }

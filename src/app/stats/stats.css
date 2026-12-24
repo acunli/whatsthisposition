@@ -16,7 +16,7 @@
   gap: 18px;
 }
 
-:root:not([data-theme="dark"]) .st {
+:root[data-theme="light"] .st {
   --viz-1: #d4551a;
   --viz-2: #2a78d6;
   --viz-prev: #a3aca6;

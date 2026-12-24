@@ -1,5 +1,5 @@
 /**
- * Light and dark themes. The site is light until the visitor picks dark with the toggle;
+ * Light and dark themes. The site is dark until the visitor picks light with the toggle;
  * that choice is kept in localStorage and set as data-theme on <html> before the first
  * paint (THEME_SCRIPT, inlined in the root layout), so there is no flash.
  */
@@ -7,11 +7,11 @@ export type Theme = "light" | "dark";
 
 export const THEME_KEY = "wtp-theme";
 /** The theme a visitor gets until they pick one. */
-export const DEFAULT_THEME: Theme = "light";
+export const DEFAULT_THEME: Theme = "dark";
 /** Fired on window when the visitor switches theme. */
 export const THEME_EVENT = "wtp:theme";
 /** Page backgrounds, for the browser's theme-color. */
-export const THEME_BG: Record<Theme, string> = { dark: "#0c110f", light: "#f2f4f1" };
+export const THEME_BG: Record<Theme, string> = { dark: "#070a09", light: "#f1f1ed" };
 
 /**
  * Runs before the page paints: applies a stored choice, and gives the browser's bar the

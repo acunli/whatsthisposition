@@ -18,18 +18,17 @@ export function SiteCredit({ className = "navlink" }: { className?: string }) {
 }
 
 /**
- * The Buy Me a Coffee button, drawn here rather than by their script: the script
- * writes the button with document.writeln, which can't run after a page has loaded,
- * and it fetches fonts from Google. Same colours, emoji and wording as the official
- * button (yellow #FFDD00, black text, Arial, "buy me a cookie").
+ * The top bar's donation link (to the Buy Me a Coffee page), drawn here rather than by their
+ * script: the script writes its button with document.writeln, which can't run after a page has
+ * loaded, and it fetches fonts from Google. On narrow bars only the heart shows.
  */
 export function SupportButton() {
   return (
-    <a className="bmc" href={SUPPORT_URL} target="_blank" rel="noopener" aria-label="Buy me a cookie (opens Buy Me a Coffee)">
+    <a className="bmc" href={SUPPORT_URL} target="_blank" rel="noopener" aria-label="Donate (opens Buy Me a Coffee)">
+      <span className="bmc-text">Donate</span>
       <span className="bmc-emoji" aria-hidden>
-        🍪
+        ❤️
       </span>
-      <span className="bmc-text">buy me a cookie</span>
     </a>
   );
 }
@@ -68,7 +67,7 @@ export function SiteFooter() {
             Built by Ayushman
           </a>
           <a href={SUPPORT_URL} target="_blank" rel="noopener">
-            Buy me a cookie
+            Donate
           </a>
         </nav>
       </div>

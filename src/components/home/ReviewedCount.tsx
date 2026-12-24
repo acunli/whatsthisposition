@@ -11,7 +11,7 @@ const FIRST_MS = 1_200;
 const TICK_MS = 700;
 
 /**
- * "Games Reviewed: 12,345": how many games have been reviewed on the site so far, by everyone,
+ * "12,345 games reviewed": how many games have been reviewed on the site so far, by everyone,
  * kept live (GET /api/reviewed). It asks again every few seconds while the page is visible, the
  * number is on screen and the visitor is around, and counts up to each new total. The line keeps
  * its height while the number loads, so nothing moves when it arrives; without a number (no
@@ -90,15 +90,15 @@ export function ReviewedCount() {
 
   const text = (n: number) => n.toLocaleString("en");
   return (
-    <p ref={box} className={shown === null ? "hero-count" : "hero-count hero-count-on"}>
+    <p ref={box} className={shown === null ? "lp-count" : "lp-count lp-count-on"}>
       {shown !== null && games !== null && (
         <>
-          <span className="hero-count-dot" aria-hidden />
-          <span className="hero-count-label">Games Reviewed:</span>
+          <span className="lp-count-dot" aria-hidden />
           {/* As wide as the total from the start, so the line doesn't shift while it counts. */}
-          <b className="hero-count-n" style={{ minWidth: `${text(games).length}ch` }}>
+          <b className="lp-count-n" style={{ minWidth: `${text(games).length}ch` }}>
             {text(shown)}
           </b>
+          <span className="lp-count-label">games reviewed</span>
         </>
       )}
     </p>

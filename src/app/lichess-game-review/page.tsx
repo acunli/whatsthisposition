@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { Studio } from "@/components/Studio";
+import { heroGame } from "@/lib/server/heroGame";
 import { Faq } from "@/components/home/Faq";
 import { Guide } from "@/components/landing/Guide";
 import { LANDING } from "@/lib/landing";
@@ -11,11 +12,11 @@ const page = LANDING.lichess;
 
 export const metadata: Metadata = landingMetadata(page);
 
-export default function LichessGameReview() {
+export default async function LichessGameReview() {
   return (
     <>
       <JsonLd data={landingGraph(page)} />
-      <Studio variant={{ title: page.h1, lede: page.lede, tool: "lichess" }}>
+      <Studio variant={{ title: page.h1, lede: page.lede, tool: "lichess" }} preview={await heroGame()}>
         <Guide
           title="Reviewing a Lichess game"
           lede="A username or a game link is enough: no account and no API token."

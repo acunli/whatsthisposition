@@ -2,25 +2,28 @@
 
 import { countUse } from "@/lib/usage";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { parseFen, validateSetup } from "@/lib/chess/fen";
 import type { Color, PositionSetup } from "@/lib/chess/types";
 import { PgnError, parseFirstGame, type ParsedGame } from "@/lib/review/pgn";
-import { holdPageVeil, useBootLogoPlayed } from "../PageVeil";
 import { GameImport, type ImportSource } from "../review/GameImport";
 import { AddToChrome } from "../AddToChrome";
 import { InstallApp } from "../InstallApp";
-import { LogoMark, Wordmark } from "../Logo";
+import { useBootLogoPlayed } from "../PageVeil";
 import { useTheme } from "../ThemeToggle";
-import { Concepts } from "./Concepts";
+import { ClassIcon } from "../review/ClassIcon";
+import type { PreviewGame } from "@/lib/content/preview";
+import type { MoveClass } from "@/lib/review/classify";
 import { Extension } from "./Extension";
 import { Faq } from "./Faq";
 import { Flags } from "./Flags";
-import { Labels } from "./Labels";
+import { LabelScale } from "./LabelScale";
+import { PositionPreview } from "./PositionPreview";
+import { ReviewPreview } from "./ReviewPreview";
 import { ReviewedCount } from "./ReviewedCount";
-import { Story } from "./Story";
 
-const HeroKnight = dynamic(() => import("./HeroKnight"), { ssr: false });
+const HeroStage = dynamic(() => import("./HeroStage"), { ssr: false });
 
 /** Teaching positions for single-position analysis (games are reviewed from GameImport). */
 export const SAMPLES = [
@@ -38,7 +41,7 @@ export interface HomeVariant {
 }
 
 interface Props {
-  /** Whether the hero's wordmark is in view (the top bar shows its own logo when it isn't). */
+  /** Whether the hero's Add to Chrome is in view (the top bar shows its own when it isn't). */
   onHero: (inView: boolean) => void;
   onGame: (game: ParsedGame, orientation?: Color) => void;
   onPhoto: (file: File) => void;
@@ -47,6 +50,8 @@ interface Props {
   onSample: (fen: string) => void;
   /** On a landing page: its hero, and its own sections (`children`) in place of the home page's. */
   variant?: HomeVariant;
+  /** A reviewed game for the hero to show (src/lib/server/heroGame.ts). */
+  preview?: PreviewGame | null;
   children?: ReactNode;
 }
 
@@ -56,7 +61,15 @@ type DropHandlers = Pick<React.DOMAttributes<HTMLElement>, "onDragOver" | "onDra
  * A single position, three ways: a board picture, a FEN, or a board set up by hand (plus the
  * teaching samples). `dropHandlers` is left out when a parent already takes the drop.
  */
-function PositionInputs({ drag, dropHandlers, onPhoto, onFen, onHand, onSample }: Pick<Props, "onPhoto" | "onFen" | "onHand" | "onSample"> & { drag: boolean; dropHandlers?: DropHandlers }) {
+function PositionInputs({
+  drag,
+  dropHandlers,
+  onPhoto,
+  onFen,
+  onHand,
+  onSample,
+  samples = true,
+}: Pick<Props, "onPhoto" | "onFen" | "onHand" | "onSample"> & { drag: boolean; dropHandlers?: DropHandlers; samples?: boolean }) {
   const [fen, setFen] = useState("");
   const [fenError, setFenError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -104,11 +117,12 @@ function PositionInputs({ drag, dropHandlers, onPhoto, onFen, onHand, onSample }
             <button className="chip" onClick={onHand}>
               Set up a board
             </button>
-            {SAMPLES.map((s) => (
-              <button key={s.name} className="chip" onClick={() => onSample(s.fen)}>
-                {s.name}
-              </button>
-            ))}
+            {samples &&
+              SAMPLES.map((s) => (
+                <button key={s.name} className="chip" onClick={() => onSample(s.fen)}>
+                  {s.name}
+                </button>
+              ))}
           </div>
         </div>
       </div>
@@ -128,8 +142,8 @@ function PositionInputs({ drag, dropHandlers, onPhoto, onFen, onHand, onSample }
 
 /**
  * Can the browser do WebGL? Checked without creating a throwaway context: that alone
- * can stall the main thread for a long time (GPU start-up). If the knight fails anyway,
- * KnightBoundary falls back to the flat logo mark.
+ * can stall the main thread for a long time (GPU start-up). If the stage fails anyway,
+ * StageBoundary leaves the hero without it.
  */
 function useWebGL() {
   const [ok, setOk] = useState<boolean | null>(null);
@@ -140,8 +154,8 @@ function useWebGL() {
   return ok;
 }
 
-/** Falls back to the flat mark if the 3D knight throws (no WebGL context, lost GPU). */
-class KnightBoundary extends Component<{ fallback: ReactNode; children: ReactNode; onError: () => void }, { failed: boolean }> {
+/** Shows nothing if the 3D stage throws (no WebGL context, lost GPU). */
+class StageBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -150,7 +164,7 @@ class KnightBoundary extends Component<{ fallback: ReactNode; children: ReactNod
     this.props.onError();
   }
   render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }
 
@@ -168,47 +182,83 @@ function useMedia(query: string) {
   return r;
 }
 
-export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant, children }: Props) {
+export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant, preview, children }: Props) {
   const [drag, setDrag] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   const positionFirst = variant?.tool === "position";
-  const webgl = useWebGL();
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
-  const theme = useTheme();
-  const heroRef = useRef<HTMLElement>(null);
-  const [heroOn, setHeroOn] = useState(true);
+  const webgl = useWebGL();
+  // The 3D stage starts once the loading logo has played: compiling its shaders on a
+  // phone takes long enough to make the logo stutter if both run at once.
+  const logoPlayed = useBootLogoPlayed();
+  const [failed, setFailed] = useState(false);
+  const stage3d = !!preview && webgl !== false && !reduced && !failed;
+  const [ready, setReady] = useState(false);
+
+  // How far the page has scrolled through the stage: 0 on the hero shot, 1 on the whole board.
+  // The stage draws only while on screen.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const progress = useRef(0);
+  const [stageOn, setStageOn] = useState(true);
   useEffect(() => {
-    const el = heroRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setHeroOn(e.isIntersecting), { threshold: 0.02 });
-    io.observe(el);
-    return () => io.disconnect();
+    const el = stageRef.current;
+    if (!el) return;
+    const on = () => {
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      progress.current = Math.min(1, Math.max(0, -r.top / (vh * 0.9)));
+      el.style.setProperty("--p", progress.current.toFixed(3));
+      // As the stage scrolls away, its subtitle and badge go first.
+      el.style.setProperty("--out", Math.min(1, Math.max(0, (vh - r.bottom) / (vh * 0.25))).toFixed(3));
+      // The top bar is see-through over the stage only: past it, the page's content runs under it.
+      el.classList.toggle("lp-stage-past", r.bottom < 72);
+    };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on, { passive: true });
+    const io = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([e]) => setStageOn(e.isIntersecting));
+    io?.observe(el);
+    return () => {
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+      io?.disconnect();
+    };
   }, []);
 
-  const brandRef = useRef<HTMLParagraphElement>(null);
+  // The key moment on the board: its label over the piece, its sentence as a subtitle.
+  const badgeRef = useRef<HTMLDivElement>(null);
+  const [moment, setMoment] = useState<number | null>(null);
+  const [lastMoment, setLastMoment] = useState(0);
+  const onMoment = (i: number | null) => {
+    setMoment(i);
+    if (i !== null) setLastMoment(i);
+  };
+  const shownMoment = preview?.moments[moment ?? lastMoment];
+  // Pointing at a label in the legend shows that label's move on the board and holds it.
+  const pinRef = useRef<number | null>(null);
+  const theme = useTheme();
+  const [pinned, setPinned] = useState<MoveClass | null>(null);
+  const onPick = (cls: MoveClass | null) => {
+    const i = cls && preview ? preview.moments.findIndex((m) => m.cls === cls) : -1;
+    pinRef.current = i >= 0 ? i : null;
+    setPinned(i >= 0 ? cls : null);
+  };
+
+  // The top bar's Add to Chrome waits until the hero's has scrolled away, so the first screen shows it once.
+  const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = brandRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    const el = moreRef.current;
+    if (!el || positionFirst || typeof IntersectionObserver === "undefined") {
+      onHero(false);
+      return;
+    }
     const io = new IntersectionObserver(([e]) => onHero(e.isIntersecting), { rootMargin: "-64px 0px 0px 0px" });
     io.observe(el);
     return () => {
       io.disconnect();
       onHero(true);
     };
-  }, [onHero]);
-
-  // The loading veil waits for the knight's first frames (shaders compile then), so the
-  // page doesn't stutter as it appears. Asked for at once, before the veil counts holds.
-  const releaseVeil = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (!("WebGL2RenderingContext" in window || "WebGLRenderingContext" in window)) return;
-    releaseVeil.current = holdPageVeil(6000);
-    return () => releaseVeil.current?.();
-  }, []);
-  const knightReady = () => releaseVeil.current?.();
-  // The 3D scene starts once the loading logo has played: compiling its shaders on a
-  // phone takes long enough to make the logo stutter if both run at once.
-  const logoPlayed = useBootLogoPlayed();
+  }, [onHero, positionFirst]);
 
   const boxRef = useRef<HTMLDivElement>(null);
   const positionRef = useRef<HTMLElement>(null);
@@ -248,95 +298,131 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
     },
   };
 
-  const fallbackMark = (
-    <div className="knight-flat">
-      <LogoMark size={168} animate={!reduced} />
-    </div>
-  );
+  const gameShow = preview ? <ReviewPreview g={preview} /> : null;
 
   return (
-    <>
-      <section className={drag ? "hero hero-drop" : "hero"} ref={heroRef} aria-labelledby="hero-title" {...dropHandlers}>
-        <div className="knight-stage" aria-hidden>
-          {webgl ? (
-            <KnightBoundary onError={knightReady} fallback={fallbackMark}>
-              {logoPlayed && <HeroKnight theme={theme} reduced={reduced} active={heroOn} onReady={knightReady} />}
-            </KnightBoundary>
-          ) : webgl === false ? (
-            fallbackMark
-          ) : null}
-        </div>
-
-        <div className="hero-content">
-          <p className="hero-brand" ref={brandRef}>
-            <Wordmark className="logo-word hero-word" />
-          </p>
-          <h1 className="hero-title" id="hero-title">
-            {variant?.title ?? "Review any chess game, move by move."}
-          </h1>
-          <p className="hero-lede">
-            {variant?.lede ??
-              "Enter a Chess.com or Lichess username, a game link or a PGN. Stockfish labels every move from Brilliant to Blunder and explains why. Free, in your browser."}
-          </p>
-
-          <div ref={boxRef} className="hero-box">
-            {positionFirst ? (
-              // The hero takes the drop itself, so the drop zone inside it doesn't.
-              <PositionInputs drag={drag} onPhoto={onPhoto} onFen={onFen} onHand={onHand} onSample={onSample} />
-            ) : (
-              <GameImport onGame={onGame} initialSource={variant?.tool === "position" ? undefined : variant?.tool} />
+    <div className="lp">
+      <div ref={stageRef} className={stage3d ? "lp-stage lp-stage-3d" : "lp-stage"}>
+        {stage3d && (
+          <div className={ready ? "lp-view lp-view-on" : "lp-view"} aria-hidden>
+            {webgl && logoPlayed && (
+              <StageBoundary onError={() => setFailed(true)}>
+                <HeroStage game={preview} progress={progress} active={stageOn} onMoment={onMoment} badge={badgeRef} pin={pinRef} light={theme === "light"} onReady={() => setReady(true)} />
+              </StageBoundary>
             )}
-            {dropError && <p className="hero-issue">{dropError}</p>}
+            <div className="lp-badge" ref={badgeRef}>
+              {shownMoment && <ClassIcon cls={shownMoment.cls} size={46} />}
+            </div>
+            <p className={moment === null ? "lp-sub" : "lp-sub lp-sub-on"}>{shownMoment?.headline}</p>
           </div>
+        )}
 
-          <div className="hero-actions">
-            {positionFirst ? (
-              <button className="btn btn-ghost hero-alt" onClick={() => scrollTo(gameRef.current, "start")}>
-                Review a whole game
-              </button>
-            ) : (
-              <>
-                <InstallApp className="btn btn-primary" />
-                <AddToChrome from="hero" className="btn btn-chrome">
-                  Add to Chrome
-                </AddToChrome>
-                <button className="btn btn-ghost hero-alt" onClick={() => scrollTo(positionRef.current, "start")}>
-                  Analyse a single position
+        <section className={drag ? "lp-hero lp-hero-drop" : "lp-hero"} aria-labelledby="hero-title" {...dropHandlers}>
+          <div className="lp-hero-copy">
+            <h1 className={variant ? "lp-h1 lp-h1-long" : "lp-h1"} id="hero-title">
+              {variant?.title ?? "Free chess game review."}
+            </h1>
+            <p className="lp-hero-lede">{variant?.lede ?? "Every move labelled and explained."}</p>
+
+            <div ref={boxRef} className="lp-box">
+              {positionFirst ? (
+                // The hero takes the drop itself, so the drop zone inside it doesn't.
+                <PositionInputs drag={drag} onPhoto={onPhoto} onFen={onFen} onHand={onHand} onSample={onSample} />
+              ) : (
+                <GameImport onGame={onGame} initialSource={variant?.tool === "position" ? undefined : variant?.tool} bare />
+              )}
+              {dropError && <p className="hero-issue">{dropError}</p>}
+            </div>
+
+            <div className="lp-hero-more" ref={moreRef}>
+              {positionFirst ? (
+                <button className="btn btn-ghost lp-alt" onClick={() => scrollTo(gameRef.current, "start")}>
+                  Review a whole game instead
                 </button>
-              </>
-            )}
-          </div>
-          {!positionFirst && <p className="hero-note">The Chrome extension reviews your Chess.com games right where you play them.</p>}
-          {!variant && <ReviewedCount />}
-        </div>
-        {!variant && <Flags />}
-      </section>
-
-      {positionFirst ? (
-        <section className="section" ref={gameRef} id="game" aria-labelledby="game-title">
-          <div className="section-head">
-            <h2 className="h-section" id="game-title">
-              Or review a whole game
-            </h2>
-            <p className="section-lede">
-              Enter a Chess.com or Lichess username, a game link or a PGN. Every move gets a label from Brilliant to Blunder and an explanation.
-            </p>
-          </div>
-          <div className="hero-box game-box">
-            <GameImport onGame={onGame} />
+              ) : (
+                <>
+                  <InstallApp className="btn btn-primary" />
+                  <AddToChrome from="hero" className="btn btn-chrome">
+                    Add to Chrome
+                  </AddToChrome>
+                  <button className="btn btn-ghost lp-alt" onClick={() => scrollTo(positionRef.current, "start")}>
+                    Analyse a position
+                  </button>
+                </>
+              )}
+            </div>
+            {!variant && <ReviewedCount />}
           </div>
         </section>
-      ) : (
-        <section className="section position" ref={positionRef} id="position" aria-labelledby="position-title">
-          <div className="section-head">
-            <h2 className="h-section" id="position-title">
-              Or analyse a single position
-            </h2>
-            <p className="section-lede">
-              A screenshot from a game, a FEN or a board you set up. It shows the threats, weaknesses and plans for both sides on the board, checked by Stockfish.
-            </p>
+
+        {stage3d && preview && (
+          <div className="lp-replay">
+            <div className="lp-replay-in">
+              <h2 className="lp-h2">Every move gets a label.</h2>
+              <LabelScale
+                active={moment !== null ? (preview.moments[moment]?.cls ?? null) : null}
+                pinned={pinned}
+                shown={preview.moments.map((m) => m.cls)}
+                onPick={onPick}
+              />
+              <p className="lp-replay-game">
+                {preview.white} vs {preview.black}.{" "}
+                <Link href={`/games/${preview.slug}/review`} rel="nofollow">
+                  Open the full review
+                </Link>
+              </p>
+            </div>
           </div>
-          <PositionInputs drag={drag} dropHandlers={dropHandlers} onPhoto={onPhoto} onFen={onFen} onHand={onHand} onSample={onSample} />
+        )}
+      </div>
+
+      {!variant && (
+        <div className="lp-proof">
+          <div className="lp-proof-in">
+            <Flags />
+          </div>
+        </div>
+      )}
+
+      {!variant && !stage3d && (
+        <section className="lp-sec" aria-labelledby="labels-title">
+          <h2 className="lp-h2 lp-head" id="labels-title">
+            Every move gets a label.
+          </h2>
+          <div className="lp-split">
+            {gameShow}
+            <LabelScale />
+          </div>
+        </section>
+      )}
+
+      {!variant && <Extension compact />}
+
+      {positionFirst && (
+        <section className="lp-sec" aria-label="An example position">
+          <PositionPreview onTry={onSample} />
+        </section>
+      )}
+
+      {positionFirst ? (
+        <section className={gameShow ? "lp-sec lp-split" : "lp-sec"} ref={gameRef} id="game" aria-labelledby="game-title">
+          <div className="lp-split-copy">
+            <h2 className="lp-h2" id="game-title">
+              Review a whole game
+            </h2>
+            <p className="lp-lede">A Chess.com or Lichess username, a game link or a PGN.</p>
+            <div className="lp-box">
+              <GameImport onGame={onGame} />
+            </div>
+          </div>
+          {gameShow}
+        </section>
+      ) : (
+        <section className="lp-sec lp-split lp-position" ref={positionRef} id="position" aria-labelledby="position-title">
+          <h2 className="lp-h2" id="position-title">
+            Or just one position.
+          </h2>
+          <PositionInputs drag={drag} dropHandlers={dropHandlers} onPhoto={onPhoto} onFen={onFen} onHand={onHand} onSample={onSample} samples={false} />
         </section>
       )}
 
@@ -344,36 +430,18 @@ export function Home({ onHero, onGame, onPhoto, onFen, onHand, onSample, variant
         children
       ) : (
         <>
-          <Labels />
+          <Faq lede="" />
 
-          <Extension />
-
-          <Story onTry={onSample} />
-
-          <section className="section">
-            <div className="section-head">
-              <h2 className="h-section">What each idea looks like on the board</h2>
-              <p className="section-lede">Once you&apos;ve seen these a few times, you start spotting them in your own games before the engine points them out.</p>
-            </div>
-            <Concepts />
-          </section>
-
-          <Faq />
-
-          <section className="closing">
-            <h2 className="h-section">Bring the game you lost last night.</h2>
-            <p className="section-lede">Type your Chess.com username, or paste a game link or the PGN, then step through it move by move.</p>
-            <div className="closing-actions">
-              <button className="btn btn-primary btn-xl" onClick={() => scrollTo(boxRef.current, "center")}>
+          <section className="lp-sec">
+            <div className="lp-close">
+              <h2 className="lp-h2">No account, no daily limit.</h2>
+              <button className="btn btn-primary btn-big" onClick={() => scrollTo(boxRef.current, "center")}>
                 Review a game
               </button>
-              <AddToChrome from="closing" className="btn btn-xl btn-ghost closing-ext">
-                Add to Chrome
-              </AddToChrome>
             </div>
           </section>
         </>
       )}
-    </>
+    </div>
   );
 }

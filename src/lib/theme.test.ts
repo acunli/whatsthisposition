@@ -27,11 +27,11 @@ describe("theme script", () => {
     expect(run("dark")).toEqual({ theme: "dark", metas: [THEME_BG.dark] });
   });
 
-  it("keeps the light default without a valid stored choice", () => {
-    expect(DEFAULT_THEME).toBe("light");
+  it("keeps the dark default without a valid stored choice", () => {
+    expect(DEFAULT_THEME).toBe("dark");
     expect(run(null).theme).toBeUndefined();
     expect(run("purple").theme).toBeUndefined();
-    expect(run(null).metas).toEqual([THEME_BG.light]);
+    expect(run(null).metas).toEqual([THEME_BG.dark]);
   });
 
   it("never breaks the page when storage is blocked", () => {
