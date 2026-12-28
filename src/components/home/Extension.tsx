@@ -5,10 +5,9 @@ import { AddToChrome } from "../AddToChrome";
 
 /**
  * The Chess.com extension: what it does, and the button to add it. On the extension's own page
- * it is the page's heading (`page`), and doesn't link to itself. `compact` (the home page) keeps
- * one line and the button.
+ * it is the page's heading (`page`), and doesn't link to itself.
  */
-export function Extension({ page = false, compact = false }: { page?: boolean; compact?: boolean }) {
+export function Extension({ page = false }: { page?: boolean }) {
   const Heading = page ? "h1" : "h2";
   return (
     <section className="section ext" aria-labelledby="ext-title">
@@ -17,8 +16,7 @@ export function Extension({ page = false, compact = false }: { page?: boolean; c
           <Heading className="h-section" id="ext-title">
             {page ? LANDING.extension.h1 : "Review it without leaving Chess.com"}
           </Heading>
-          <p className="section-lede">{compact ? "It reviews your Chess.com games right where you play them." : LANDING.extension.lede}</p>
-          {!compact && (
+          <p className="section-lede">{LANDING.extension.lede}</p>
           <ol className="ext-steps">
             <li>
               <span>
@@ -36,22 +34,19 @@ export function Extension({ page = false, compact = false }: { page?: boolean; c
               </span>
             </li>
           </ol>
-          )}
           <div className="ext-actions">
             <AddToChrome from="section" className="btn btn-primary btn-xl">
               Add to Chrome, it&apos;s free
             </AddToChrome>
-            {!compact && (
-              <p className="ext-note">
-                For Chrome, Edge, Brave and other Chromium browsers on a computer. It only reviews finished games, and collects nothing.
-                {!page && (
-                  <>
-                    {" "}
-                    <Link href={LANDING.extension.path}>More about the extension</Link>
-                  </>
-                )}
-              </p>
-            )}
+            <p className="ext-note">
+              For Chrome, Edge, Brave and other Chromium browsers on a computer. It only reviews finished games, and collects nothing.
+              {!page && (
+                <>
+                  {" "}
+                  <Link href={LANDING.extension.path}>More about the extension</Link>
+                </>
+              )}
+            </p>
           </div>
         </div>
         <figure className="ext-shot">

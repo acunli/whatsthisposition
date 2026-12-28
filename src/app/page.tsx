@@ -1,6 +1,5 @@
 import { JsonLd } from "@/components/JsonLd";
 import { Studio } from "@/components/Studio";
-import { heroGame } from "@/lib/server/heroGame";
 import { EXTENSION_URL, SITE_ASCII, SITE_DESCRIPTION, SITE_NAME, SITE_URL, SOURCE_URL } from "@/lib/brand";
 import { FAQ } from "@/lib/faq";
 import { EXTENSION_APP, faqPage } from "@/lib/seo";
@@ -47,11 +46,11 @@ const STRUCTURED = {
   ],
 };
 
-export default async function Home() {
+export default function Home() {
   return (
     <>
       <JsonLd data={STRUCTURED} />
-      <Studio preview={await heroGame()} />
+      <Studio />
     </>
   );
 }

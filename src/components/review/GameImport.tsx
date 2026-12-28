@@ -20,8 +20,6 @@ interface Props {
    * listed straight away), else Chess.com.
    */
   initialSource?: ImportSource;
-  /** Just the tabs and the box: no heading and no classic games (the home page's hero). */
-  bare?: boolean;
 }
 
 const SOURCES: [ImportSource, string][] = [
@@ -57,7 +55,7 @@ interface Listed {
  * Bring a game in: Chess.com / Lichess username or game link, or a pasted / uploaded PGN. The
  * address can hand it one too: `?game=<a game or profile link>`, or `?user=<name>&site=lichess`.
  */
-export function GameImport({ onGame: openGame, initialSource, bare = false }: Props) {
+export function GameImport({ onGame: openGame, initialSource }: Props) {
   const [source, setSource] = useState<ImportSource>(initialSource ?? "chesscom");
   const fromFile = useRef(false);
   /** A review starts: counted (anonymously) by where the game came from. */
@@ -197,7 +195,7 @@ export function GameImport({ onGame: openGame, initialSource, bare = false }: Pr
   return (
     <div className="gimport">
       <div className="gimport-head">
-        {!bare && <span className="eyebrow">Review a whole game</span>}
+        <span className="eyebrow">Review a whole game</span>
         <div className="tabs gimport-tabs" role="tablist" aria-label="Where is the game?">
           {SOURCES.map(([id, label]) => (
             <button
@@ -365,16 +363,14 @@ export function GameImport({ onGame: openGame, initialSource, bare = false }: Pr
         </ul>
       )}
 
-      {!bare && (
-        <div className="dock-row">
-          <span className="small muted">Try a classic:</span>
-          {CLASSIC_GAMES.map((g) => (
-            <button key={g.id} className="chip" onClick={() => open(g.pgn)}>
-              {g.name}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="dock-row">
+        <span className="small muted">Try a classic:</span>
+        {CLASSIC_GAMES.map((g) => (
+          <button key={g.id} className="chip" onClick={() => open(g.pgn)}>
+            {g.name}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

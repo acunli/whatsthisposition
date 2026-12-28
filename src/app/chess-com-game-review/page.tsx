@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { Studio } from "@/components/Studio";
-import { heroGame } from "@/lib/server/heroGame";
 import { Faq } from "@/components/home/Faq";
 import { Guide } from "@/components/landing/Guide";
 import { LANDING } from "@/lib/landing";
@@ -12,11 +11,11 @@ const page = LANDING.chesscom;
 
 export const metadata: Metadata = landingMetadata(page);
 
-export default async function ChessComGameReview() {
+export default function ChessComGameReview() {
   return (
     <>
       <JsonLd data={landingGraph(page)} />
-      <Studio variant={{ title: page.h1, lede: page.lede, tool: "chesscom" }} preview={await heroGame()}>
+      <Studio variant={{ title: page.h1, lede: page.lede, tool: "chesscom" }}>
         <Guide
           title="Reviewing a Chess.com game"
           lede="Your username is enough: no account, no upload and no daily limit."
